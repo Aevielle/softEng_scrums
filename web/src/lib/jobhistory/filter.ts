@@ -8,7 +8,8 @@ export type HistoryRow = {
   effdate: string;
   jobcode: string;
   deptcode: string;
-  salary: number;
+  /** Missing when the viewer lacks "View Salary (in Job History)" (S3-DEV-08): the server does not send it at all. */
+  salary?: number;
   /** Only present for Admin / Superadmin. A User never receives these two fields. */
   status?: 'Active' | 'Inactive';
   stamp?: string | null;

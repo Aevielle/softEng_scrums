@@ -218,7 +218,7 @@ export default function EmployeesTab({
         <HistoryDialog
           emp={hist}
           isAdmin={isAdmin}
-          perm={{ add: histPerm.add, edit: histPerm.edit, del: histPerm.del }}
+          perm={{ add: histPerm.add, edit: histPerm.edit, del: histPerm.del, salary: histPerm.salary }}
           onClose={() => setHist(null)}
           notify={notify}
         />

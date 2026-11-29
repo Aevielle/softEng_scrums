@@ -7,13 +7,15 @@ import styles from './hr.module.css';
 // Add / Edit Job History (S3-DEV-06): job and department drop-downs, effective date and salary.
 // The employee, Status and Stamp are never typed here: the server fills them in.
 // `jobs` / `departments` are the lists the dialog loaded; only Active ones are offered.
-export default function HistoryForm({ mode, empno, row, jobs, departments, onClose, onSaved, notify }) {
+// canSalary (S3-DEV-08): without "View Salary (in Job History)" there is no Salary input and no salary is sent; the server
+// keeps the row's salary as it was.
+export default function HistoryForm({ mode, empno, row, jobs, departments, canSalary = false, onClose, onSaved, notify }) {
   const editing = mode === 'edit';
   const [f, setF] = useState({
     effdate: row?.effdate ?? '',
     jobcode: row?.jobcode ?? '',
     deptcode: row?.deptcode ?? '',
-    salary: row ? String(row.salary) : '',
+    salary: row?.salary !== undefined ? String(row.salary) : '',
   });
   const [bad, setBad] = useState([]); // field names to highlight
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,7 @@ export default function HistoryForm({ mode, empno, row, jobs, departments, onClo
 
   async function save() {
     // Same checks as the server, so most mistakes are caught before we call it. Nothing is saved on an error.
-    const v = validateHistoryInput(f);
+    const v = validateHistoryInput(f, canSalary);
     if (!v.ok) {
       setBad(v.error.fields);
       return notify(v.error.title, v.error.message, true);
@@ -93,6 +95,8 @@ export default function HistoryForm({ mode, empno, row, jobs, departments, onClo
           ))}
         </select>
 
+        {canSalary && (
+          <>
         <label htmlFor="hf-salary">Salary *</label>
         <input
           id="hf-salary"
@@ -107,6 +111,8 @@ export default function HistoryForm({ mode, empno, row, jobs, departments, onClo
             if (e.key === 'Enter' && !busy) save();
           }}
         />
+          </>
+        )}
 
         <div className={styles.row}>
           <button type="button" className={styles.btn} onClick={onClose} disabled={busy}>Cancel</button>

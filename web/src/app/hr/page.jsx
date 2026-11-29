@@ -41,6 +41,8 @@ export default async function HrPage() {
   // answers 403. The dialog itself shows Add / Edit / Delete only for the rights held.
   const histPerm = {
     view: rights.has(JOBHISTORY_RIGHTS.view),
+    // S3-DEV-08: salary needs "View Job History" AND "View Salary (in Job History)". Only hides it: the server leaves it out too.
+    salary: rights.has(JOBHISTORY_RIGHTS.view) && rights.has(JOBHISTORY_RIGHTS.salary),
     add: rights.has(JOBHISTORY_RIGHTS.add),
     edit: rights.has(JOBHISTORY_RIGHTS.edit),
     del: rights.has(JOBHISTORY_RIGHTS.delete),

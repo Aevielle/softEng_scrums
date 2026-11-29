@@ -9,7 +9,7 @@ export type HistoryInput = {
   effdate: string; // YYYY-MM-DD
   jobcode: string;
   deptcode: string;
-  salary: number;
+  salary?: number; // left out when the viewer may not handle salaries (S3-DEV-08)
 };
 
 export type FieldProblem = {
@@ -37,17 +37,18 @@ export function isRealDate(s: string): boolean {
 
 const text = (v: unknown) => (typeof v === 'number' ? String(v) : typeof v === 'string' ? v.trim() : '');
 
-export function validateHistoryInput(input: Record<string, unknown>): Checked {
+/** withSalary = false (no "View Salary" right): the salary is neither required nor read, so the value has no salary. */
+export function validateHistoryInput(input: Record<string, unknown>, withSalary = true): Checked {
   const effdate = text(input.effdate);
   const jobcode = text(input.jobcode);
   const deptcode = text(input.deptcode);
-  const salary = text(input.salary);
+  const salary = withSalary ? text(input.salary) : '';
 
   // 1) Empty fields (all four are required)
   const empty = (
     [['effdate', effdate], ['jobcode', jobcode], ['deptcode', deptcode], ['salary', salary]] as const
   )
-    .filter(([, v]) => !v)
+    .filter(([k, v]) => !v && (withSalary || k !== 'salary'))
     .map(([k]) => k as HistoryField);
   if (empty.length) {
     return {
@@ -61,18 +62,18 @@ export function validateHistoryInput(input: Record<string, unknown>): Checked {
     return { ok: false, error: { title: 'Wrong Value', message: 'Enter a real date for: Effective date.', fields: ['effdate'] } };
   }
   // digits with at most 2 decimals: "52000", "52000.5", "52000.50". No signs, commas or exponents.
-  if (!/^\d+(\.\d{1,2})?$/.test(salary) || !(Number(salary) > 0)) {
+  if (withSalary && (!/^\d+(\.\d{1,2})?$/.test(salary) || !(Number(salary) > 0))) {
     return {
       ok: false,
       error: { title: 'Wrong Value', message: 'Salary must be more than zero, with at most 2 decimals.', fields: ['salary'] },
     };
   }
-  if (Number(salary) > SALARY_MAX) {
+  if (withSalary && Number(salary) > SALARY_MAX) {
     return {
       ok: false,
       error: { title: 'Wrong Value', message: `Salary can be at most ${SALARY_MAX.toLocaleString('en-US')}.`, fields: ['salary'] },
     };
   }
 
-  return { ok: true, value: { effdate, jobcode, deptcode, salary: Number(salary) } };
+  return { ok: true, value: withSalary ? { effdate, jobcode, deptcode, salary: Number(salary) } : { effdate, jobcode, deptcode } };
 }
