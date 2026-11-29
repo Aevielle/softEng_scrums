@@ -14,13 +14,14 @@ const money = formatSalary;
  * Job History dialog (Figures 16 and 17), opened by the History button on an employee row (S3-DEV-06).
  *  - Rows come newest effective date first. The ACTIVE row with the latest effective date is the current job.
  *  - Admin / Superadmin: status tabs, Status and Stamp columns. User: the server sends Active rows without Status / Stamp.
- *  - perm = { add, edit, del }: which buttons to show. Only hides buttons; /api/employees/[empno]/history checks again.
+ *  - perm = { add, edit, del, salary }: which buttons / columns to show. Without `salary` (S3-DEV-08) the Salary column is
+ *    not drawn and the server sends no salary; "+ Add History" is hidden too, because a new row needs a salary. Only hides buttons; /api/employees/[empno]/history checks again.
  *  - The job and department lists are loaded fresh each time the dialog opens, so a job added a minute ago is offered.
  *  - Delete is a soft delete (Status Inactive, Stamp DELETED). Two active rows with the same effective date for one
  *    employee are refused by the server (and by Geliz's S3-DBA-02 index).
  * `emp` is the employee row; `notify` shows the page's toast (it sits above this dialog).
  */
-export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit: false, del: false }, onClose, notify }) {
+export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit: false, del: false, salary: false }, onClose, notify }) {
   const [rows, setRows] = useState(null); // null while loading
   const [jobs, setJobs] = useState([]);
   const [depts, setDepts] = useState([]);
@@ -104,7 +105,7 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
 
   const shown = useMemo(() => (rows ? filterHistory(rows, isAdmin ? tab : 'All') : []), [rows, tab, isAdmin]);
   const current = useMemo(() => (rows ? currentEffdate(rows) : null), [rows]);
-  const cols = 4 + (isAdmin ? 2 : 0) + 1;
+  const cols = 3 + (perm.salary ? 1 : 0) + (isAdmin ? 2 : 0) + 1;
   const name = [emp.firstname, emp.lastname].filter(Boolean).join(' ');
 
   return (
@@ -139,7 +140,7 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
           ) : (
             <span />
           )}
-          {perm.add && (
+          {perm.add && perm.salary && (
             <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={!rows} onClick={() => setForm({ mode: 'add' })}>
               + Add History
             </button>
@@ -153,7 +154,7 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
                 <th>Eff Date</th>
                 <th>Job</th>
                 <th>Department</th>
-                <th>Salary</th>
+                {perm.salary && <th>Salary</th>}
                 {isAdmin && <th>Status</th>}
                 {isAdmin && <th>Stamp</th>}
                 <th>Actions</th>
@@ -171,7 +172,7 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
                     </td>
                     <td>{jobLabel(r.jobcode)}</td>
                     <td>{deptLabel(r.deptcode)}</td>
-                    <td><b>{money(r.salary)}</b></td>
+                    {perm.salary && <td><b>{money(r.salary)}</b></td>}
                     {isAdmin && (
                       <td>
                         <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
@@ -219,6 +220,7 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
         row={form.row}
         jobs={jobOptions}
         departments={deptOptions}
+        canSalary={!!perm.salary}
         onClose={closeForm}
         onSaved={onSaved}
         notify={notify}

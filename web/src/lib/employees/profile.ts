@@ -24,16 +24,6 @@ export type Profile = {
 };
 
 /**
- * Whether this viewer may see salaries on the timeline.
- * S3-DEV-08 (salary rules) is the ticket that decides this. Until it lands the rule is the same as the Job History
- * dialog: whoever may view the job history sees its salaries. When S3-DEV-08 adds its right (the mockup calls it
- * "View Salary (in Job History)"), change ONLY this function; the rest of the page already copes with a missing salary.
- */
-async function canSeeSalary(_actor: CurrentUser): Promise<boolean> {
-  return true;
-}
-
-/**
  * The profile of one employee, or null when it does not exist for this viewer (a User never learns that a deleted
  * employee exists: it is "not found", as in the list).
  *  - Employee details: same rules as the list (Admins also get Status and Stamp).
@@ -48,17 +38,16 @@ export async function getProfile(actor: CurrentUser, empno: string): Promise<Pro
     return { employee, canViewHistory: false, current: null, timeline: [] };
   }
 
-  const [history, jobs, departments, showSalary] = await Promise.all([
-    listHistory(actor, empno), // checks the right again, newest first
+  const [history, jobs, departments] = await Promise.all([
+    listHistory(actor, empno), // checks the right again, newest first. Rows have NO salary field without "View Salary (in Job History)" (S3-DEV-08)
     listJobs(actor),
     listDepartments(actor),
-    canSeeSalary(actor),
   ]);
 
   const jobName = (code: string) => jobs.find((j) => j.jobcode === code)?.jobdesc ?? code;
   const deptName = (code: string) => departments.find((d) => d.deptcode === code)?.deptname ?? code;
 
-  const rows = history.filter(isActive).map((r) => (showSalary ? r : { ...r, salary: undefined }));
+  const rows = history.filter(isActive);
   const timeline = buildTimeline(rows, { job: jobName, dept: deptName });
 
   const latest = timeline[0]; // newest first, so this is the entry with the latest effective date

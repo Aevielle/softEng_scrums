@@ -8,6 +8,7 @@
 
 export const JOBHISTORY_RIGHTS = {
   view: 'View Job History',
+  salary: 'View Salary (in Job History)', // S3-DEV-08: needs "View" as well; without it every salary is left out by the server
   add: 'Add Job History',
   edit: 'Edit Job History',
   delete: 'Delete Job History',
