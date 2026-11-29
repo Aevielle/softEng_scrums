@@ -1,3 +1,7 @@
 # Hope, Inc. ERP - Review (S3-UIX-05)
 
 This document is to confirm that I have tried the Sprint 3 screens after Paolo built them. I have also checked if they match my mockups and are easy to use.
+
+Some fixes:
+[] ![alt text](image-5.png)
+This is the default User view from the student guide book. The user already has some of the modules upon account creation on default. However, Paolo's work didn't have default module access/ didn't allow any access to the user's unless granted.
