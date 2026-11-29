@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { countByStatus, filterEmployees } from '@/lib/employees/filter';
 import EmployeeForm from './EmployeeForm';
@@ -147,7 +148,12 @@ export default function EmployeesTab({
               const busy = busyNo === r.empno;
               return (
                 <tr key={r.empno} className={deleted ? styles.deleted : ''}>
-                  <td><b>{r.empno}</b></td>
+                  {/* S3-DEV-07: the employee number opens the profile page (details, current job, job timeline). */}
+                  <td>
+                    <Link href={`/hr/employees/${encodeURIComponent(r.empno)}`} className={styles.link} aria-label={`Open profile of ${r.empno}`}>
+                      <b>{r.empno}</b>
+                    </Link>
+                  </td>
                   <td>{r.lastname}</td>
                   <td>{r.firstname}</td>
                   <td>{r.gender || '—'}</td>
