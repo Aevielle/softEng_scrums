@@ -49,6 +49,26 @@ export async function listEmployees(actor: Actor): Promise<EmployeeRow[]> {
   return (data ?? []) as EmployeeRow[];
 }
 
+/**
+ * One employee, for the profile page (S3-DEV-07). Same rules as the list:
+ *  - Admin / Superadmin: the employee even when deleted, with Status and Stamp.
+ *  - User: Active employees only, no Status / Stamp. A deleted employee is "not found" (null), exactly as if it did not exist.
+ */
+export async function getEmployee(actor: Actor, empno: string): Promise<EmployeeRow | null> {
+  const isUser = actor.role === 'user';
+  const { data, error } = await supabaseAdmin
+    .from('employee')
+    .select(isUser ? `${USER_SELECT}, is_deleted` : SELECT)
+    .eq('empno', empno)
+    .maybeSingle();
+  if (error) throw asError(error);
+  if (!data) return null;
+
+  const r = data as unknown as DbEmployee;
+  if (isUser && r.is_deleted) return null;
+  return toRow(r, actor);
+}
+
 // ---------------------------------------------------------------------------
 // Add / Edit (S3-DEV-04). Both check the right on the server, validate again, and write the Stamp.
 // ---------------------------------------------------------------------------

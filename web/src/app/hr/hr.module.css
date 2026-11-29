@@ -68,6 +68,11 @@
 .tw tbody tr.deleted { background: color-mix(in srgb, var(--er) 7%, transparent); }
 
 .stamp { font-size: 12px; color: var(--muted); }
+
+/* employee number in the list: a link to the profile page, looks like the plain bold number until hovered (S3-DEV-07) */
+.link { color: inherit; text-decoration: none; }
+.link:hover { color: var(--ac); text-decoration: underline; text-underline-offset: 3px; }
+.link:focus-visible { outline: 2px solid var(--ac); outline-offset: 3px; border-radius: 4px; }
 .tw td.ac { display: table-cell; white-space: nowrap; }
 
 .empty { padding: 28px 20px; text-align: center; color: var(--muted); }

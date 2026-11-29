@@ -1,20 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { currentEffdate, filterHistory, isActive, newestFirst } from '@/lib/jobhistory/filter';
+import { currentEffdate, filterHistory, formatSalary, isActive, newestFirst } from '@/lib/jobhistory/filter';
 import HistoryForm from './HistoryForm';
 import styles from './hr.module.css';
 
 const TABS = ['Active', 'Inactive', 'All'];
 
-// $52,000 (no decimals for whole amounts, 2 for the rest), like Figures 16 and 17.
-const money = (n) =>
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(n);
+// ₱45,000.00, like Rilaneh's latest mockup (the same formatter the profile timeline uses).
+const money = formatSalary;
 
 /**
  * Job History dialog (Figures 16 and 17), opened by the History button on an employee row (S3-DEV-06).

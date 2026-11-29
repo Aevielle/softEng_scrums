@@ -14,6 +14,9 @@ export type HistoryRow = {
   stamp?: string | null;
 };
 
+/** Salary as pesos, like Rilaneh's mockup: ₱45,000.00. One formatter for the dialog and the profile timeline. */
+export const formatSalary = (n: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
+
 /** Newest effective date first (YYYY-MM-DD text sorts the same as the dates themselves). */
 export function newestFirst(rows: HistoryRow[]): HistoryRow[] {
   return [...rows].sort((a, b) => b.effdate.localeCompare(a.effdate));
