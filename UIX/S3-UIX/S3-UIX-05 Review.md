@@ -5,3 +5,6 @@ This document is to confirm that I have tried the Sprint 3 screens after Paolo b
 Some fixes:
 [] ![alt text](image-5.png)
 This is the default User view from the student guide book. The user already has some of the modules upon account creation on default. However, Paolo's work didn't have default module access/ didn't allow any access to the user's unless granted.
+
+[] Also, I just want to take note that there should be an option in human resources rights tab to grant vision to the employee salary. Just like this: ![alt text](image-6.png)
+Since, it's for privacy and a simple user shouldn't have access on that unless granted.
