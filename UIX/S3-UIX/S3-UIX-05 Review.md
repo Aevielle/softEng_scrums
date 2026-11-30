@@ -8,3 +8,13 @@ This is the default User view from the student guide book. The user already has 
 
 [] Also, I just want to take note that there should be an option in human resources rights tab to grant vision to the employee salary. Just like this: ![alt text](image-6.png)
 Since, it's for privacy and a simple user shouldn't have access on that unless granted.
+
+[] Double check these:
+![alt text](image-7.png)
+![alt text](image-8.png)
+![alt text](image-9.png)
+![alt text](image-10.png)
+
+[] Take note of all the user views and its difference from other superadmin/admin. Make sure to follow the images from the student guideline book.
+
+Check all of these for the revisions to be considered done.
