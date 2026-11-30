@@ -33,3 +33,11 @@ export const MODULE_ID_TO_KEY = {
   4: 'sales',
   5: 'reports',
 } as const;
+
+/**
+ * Modules every plain User can open from the day the account exists (the default User view in the student guide:
+ * Customers, Products and Sales open, Human Resources and Reports locked). It only opens the module to LOOK at it:
+ * Add / Edit / Delete and every other action still needs its own right from the Rights dialog, and Human Resources
+ * (with salaries) stays closed until an Admin grants it. Values are rights_catalogue.module_id.
+ */
+export const DEFAULT_USER_MODULE_IDS: number[] = [1, 2, 4];

@@ -8,6 +8,8 @@ type ModuleGroup = { moduleId: number; title: string; rights: RightItem[] };
 type Payload = {
   user: { id: number; firstName: string; email: string };
   modules: ModuleGroup[];
+  /** Modules every User already has by default (Customers, Products, Sales): shown ticked and locked. */
+  defaultModuleIds?: number[];
   granted: number[];
 };
 
@@ -42,9 +44,12 @@ export default function RightsDialog({ userId, onClose, onSaved }: Props) {
         const have = new Set(payload.granted);
         setData(payload);
         setSelected(have);
-        // A module starts ticked when the user already holds at least one right in it.
+        // A module starts ticked when it is a default module, or when the user already holds at least one right in it.
+        const dflt = new Set(payload.defaultModuleIds ?? []);
         setModuleOn(
-          Object.fromEntries(payload.modules.map((m) => [m.moduleId, m.rights.some((r) => have.has(r.rightId))]))
+          Object.fromEntries(
+            payload.modules.map((m) => [m.moduleId, dflt.has(m.moduleId) || m.rights.some((r) => have.has(r.rightId))])
+          )
         );
       } catch (e) {
         if ((e as Error).name !== 'AbortError') setError((e as Error).message || 'Could not load rights.');
@@ -82,7 +87,9 @@ export default function RightsDialog({ userId, onClose, onSaved }: Props) {
     setModuleOn((p) => ({ ...p, [m.moduleId]: true }));
     setMany(m.rights.map((r) => r.rightId), true);
   };
-  const selectNone = (m: ModuleGroup) => toggleModule(m, false);
+  // A default module cannot be switched off (every User has it), so None only clears its rights.
+  const isDefault = (m: ModuleGroup) => !!data?.defaultModuleIds?.includes(m.moduleId);
+  const selectNone = (m: ModuleGroup) => (isDefault(m) ? setMany(m.rights.map((r) => r.rightId), false) : toggleModule(m, false));
 
   const save = async () => {
     if (!data || saving) return;
@@ -134,8 +141,15 @@ export default function RightsDialog({ userId, onClose, onSaved }: Props) {
               <section key={m.moduleId} className={styles.module}>
                 <div className={styles.moduleHead}>
                   <label className={styles.moduleLabel}>
-                    <input type="checkbox" checked={on} onChange={(e) => toggleModule(m, e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={isDefault(m)}
+                      title={isDefault(m) ? 'Every User has this module by default.' : undefined}
+                      onChange={(e) => toggleModule(m, e.target.checked)}
+                    />
                     <span>{m.title}</span>
+                    {isDefault(m) && <small style={{ marginLeft: 8, fontWeight: 400, opacity: 0.65 }}>On by default</small>}
                   </label>
                   <div className={styles.quick}>
                     <button type="button" className={styles.chip} onClick={() => selectAll(m)}>

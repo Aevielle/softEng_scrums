@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getSession } from '@/lib/auth/session';
-import { MODULE_ID_TO_KEY } from '@/lib/auth/rights-layout';
+import { DEFAULT_USER_MODULE_IDS, MODULE_ID_TO_KEY } from '@/lib/auth/rights-layout';
 
 export type ModuleKey = 'customers' | 'products' | 'hr' | 'sales' | 'reports' | 'users' | 'settings';
 export type Role = 'superadmin' | 'admin' | 'user';
@@ -47,12 +47,14 @@ export function accessFor(role: Role, granted: ModuleKey[]): Set<ModuleKey> {
 }
 
 // ---------------------------------------------------------------------------
-// TEMPORARY, for the Nov 9 demo only: until per-user rights are seeded,
-// a User with no rights rows gets the modules shown in Figure 8.
-// S1-DEV-07: rights now live in user_permission and are set from the Rights dialog,
-// so this MUST be false. Left on, un-ticking every right would still show these modules.
-const USE_TEMP_DEFAULT_RIGHTS = false;
-const TEMP_USER_MODULES: ModuleKey[] = ['customers', 'products', 'sales'];
+// S3-UIX-05: every plain User starts with the default modules of the student guide (Customers, Products, Sales),
+// without any rows in user_permission. Rights granted in the Rights dialog ADD to these (Human Resources, Reports,
+// and the Add / Edit / Delete actions); they never take them away. Un-ticking every right therefore leaves the
+// defaults in place, and blocking the account is how access is cut completely.
+// The module list lives in DEFAULT_USER_MODULE_IDS (rights-layout.ts), so the Rights dialog shows the same ones.
+export const DEFAULT_USER_MODULES: ModuleKey[] = DEFAULT_USER_MODULE_IDS.map(
+  (id) => MODULE_ID_TO_KEY[id as keyof typeof MODULE_ID_TO_KEY]
+);
 // ---------------------------------------------------------------------------
 
 const KEY_ALIASES: Record<string, ModuleKey> = {
@@ -66,9 +68,9 @@ const KEY_ALIASES: Record<string, ModuleKey> = {
 /**
  * A module is "on" for a User when they hold at least one active right in it
  * (user_permission -> rights_catalogue.module_id). This is what the Rights dialog writes.
- * Returns module keys the user was granted. On error it returns [] (fail closed).
+ * Returns module keys the user was granted. On error it returns null (fail closed: not even the defaults).
  */
-async function grantedKeysForUser(userId: number): Promise<ModuleKey[]> {
+async function grantedKeysForUser(userId: number): Promise<ModuleKey[] | null> {
   const { data, error } = await supabaseAdmin
     .from('user_permission')
     .select('right:right_id(module_id)')
@@ -77,7 +79,7 @@ async function grantedKeysForUser(userId: number): Promise<ModuleKey[]> {
 
   if (error) {
     console.error('[permissions] rights lookup failed:', error.message, error.code);
-    return [];
+    return null;
   }
 
   const keys = new Set<ModuleKey>();
@@ -114,7 +116,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       role,
       roleLabel: ROLE_LABEL[role],
       mustChange: false,
-      allowed: accessFor(role, TEMP_USER_MODULES),
+      allowed: accessFor(role, DEFAULT_USER_MODULES),
     };
   }
 
@@ -139,8 +141,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   let granted: ModuleKey[] = [];
   if (role === 'user') {
-    granted = await grantedKeysForUser(id);
-    if (granted.length === 0 && USE_TEMP_DEFAULT_RIGHTS) granted = TEMP_USER_MODULES;
+    const fromRights = await grantedKeysForUser(id);
+    // Defaults + whatever the Rights dialog granted. If the rights lookup failed, nothing is opened (fail closed).
+    if (fromRights) granted = [...new Set<ModuleKey>([...DEFAULT_USER_MODULES, ...fromRights])];
   }
 
   return {

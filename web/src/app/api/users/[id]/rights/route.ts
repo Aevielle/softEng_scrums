@@ -2,8 +2,27 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { authorizeApi } from '@/lib/auth/guard';
 import { normalizeRole } from '@/lib/auth/permissions';
-import { RIGHTS_LAYOUT } from '@/lib/auth/rights-layout';
+import { DEFAULT_USER_MODULE_IDS, RIGHTS_LAYOUT } from '@/lib/auth/rights-layout';
 import { RightsError, saveRightsFromApp } from '@/lib/auth/save-rights';
+
+// Order of the checkboxes inside each module, as in the front-end mockup (Rights dialog, Human Resources tab):
+// Jobs, Departments, Employees, then Job History with "View Salary (in Job History)" right after "View Job History".
+// Rights are matched by NAME, so the order does not depend on the id numbers. A right that is not listed here
+// still shows up, after the listed ones, so nothing in rights_catalogue can go missing from the dialog.
+const RIGHT_ORDER = [
+  'Add Customer', 'Edit Customer', 'Delete Customer',
+  'Add Product', 'Edit Product', 'Delete Product', 'Add Price', 'Edit Price', 'Delete Price',
+  'Add Job', 'Edit Job', 'Delete Job',
+  'Add Department', 'Edit Department', 'Delete Department',
+  'Add Employee', 'Edit Employee', 'Delete Employee',
+  'View Job History', 'View Salary (in Job History)', 'Add Job History', 'Edit Job History', 'Delete Job History',
+  'Add Sale', 'Edit Sale', 'Delete Sale',
+  'View Sale Details', 'Add Sale Detail', 'Edit Sale Detail', 'Delete Sale Detail',
+];
+const rank = (name: string) => {
+  const i = RIGHT_ORDER.indexOf(name);
+  return i === -1 ? RIGHT_ORDER.length : i;
+};
 
 type Ctx = { params: Promise<{ id: string }> | { id: string } };
 
@@ -71,19 +90,20 @@ export async function GET(_req: Request, ctx: Ctx) {
       .map((r) => Number(r.right_id))
       .sort((a, b) => b - a);
 
-    return {
-      moduleId: layout.moduleId,
-      title: layout.title,
-      rights: [...listed, ...extras].map((rid) => {
-        const r = byId.get(rid)!;
-        return { rightId: rid, name: String(r.right_name), description: String(r.description ?? '') };
-      }),
-    };
+    const rights = [...listed, ...extras].map((rid) => {
+      const r = byId.get(rid)!;
+      return { rightId: rid, name: String(r.right_name), description: String(r.description ?? '') };
+    });
+    // Array.sort is stable: rights with the same rank (or not listed) keep the order they already had.
+    rights.sort((a, b) => rank(a.name) - rank(b.name));
+
+    return { moduleId: layout.moduleId, title: layout.title, rights };
   });
 
   return NextResponse.json({
     user: target,
     modules,
+    defaultModuleIds: DEFAULT_USER_MODULE_IDS, // modules every User has from the start (see permissions.ts)
     granted: (granted.data ?? []).map((r) => Number(r.right_id)),
   });
 }
