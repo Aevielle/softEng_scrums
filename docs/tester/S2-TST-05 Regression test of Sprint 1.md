@@ -117,4 +117,4 @@ The run passed the Superadmin, Admin, and User menu checks; customer-button visi
 
 ## Bug-Issue Follow-up
 
-Five User Management cases failed. **No GitHub Issues were created**, per the user's instruction not to create issues independently. The failed cases are recorded above for manual issue creation.
+Five User Management cases failed. Their bug-issue drafts are in `web/create-bug-issues.sh`. The script previews by default; pass `--create` only when ready to publish the five Issues to GitHub. No GitHub Issues have been created yet.
