@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { normalizeRole, type CurrentUser } from '@/lib/auth/permissions';
-import { RIGHTS_LAYOUT } from '@/lib/auth/rights-layout';
+import { RIGHTS_LAYOUT, sortModuleRights } from '@/lib/auth/rights-layout';
 import { saveRightsFromApp } from '@/lib/auth/save-rights';
 import { ServiceError, getUserRow, setRole } from '@/lib/users/service';
 import { normalizeEmail, validateUserInput } from '@/lib/users/validation';
@@ -154,8 +154,7 @@ export async function accessOptionsFor(userId: number | null): Promise<AccessOpt
   const [catalogue, granted] = await Promise.all([loadCatalogue(), grantedIds(userId)]);
   return RIGHTS_LAYOUT.map((layout) => {
     const inModule = catalogue.filter((r) => r.moduleId === layout.moduleId);
-    const rank = (id: number) => (layout.order.includes(id) ? layout.order.indexOf(id) : 999);
-    const open = inModule.filter((r) => !granted.has(r.rightId)).sort((a, b) => rank(a.rightId) - rank(b.rightId));
+    const open = sortModuleRights(layout, inModule.filter((r) => !granted.has(r.rightId)));
     return {
       moduleId: layout.moduleId,
       title: layout.title,
