@@ -1,7 +1,11 @@
+import path from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import users from '../test-users.json';
+
+const testedDate = new Date().toISOString().slice(0, 10);
 
 async function login(page: import('@playwright/test').Page, account: { email: string; password: string }) {
   await page.goto('/login');
@@ -32,6 +36,25 @@ async function login(page: import('@playwright/test').Page, account: { email: st
 
 test.describe('role rights - real registered and approved accounts', () => {
   test.describe.configure({ mode: 'serial', timeout: 60_000 });
+
+  test.afterEach(async ({ page }, testInfo) => {
+    const testName = testInfo.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const screenshotPath = path.join(
+      __dirname,
+      'screenshots',
+      `${testName}-${testInfo.status}-${testedDate}.png`
+    );
+
+    await mkdir(path.dirname(screenshotPath), { recursive: true });
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+    await testInfo.attach(`${testName}-${testInfo.status}`, {
+      path: screenshotPath,
+      contentType: 'image/png',
+    });
+  });
 
   test.beforeAll(async () => {
     dotenv.config({ path: '.env.test', quiet: true });
