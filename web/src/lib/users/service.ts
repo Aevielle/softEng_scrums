@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import bcrypt from 'bcryptjs';
 import { validatePassword } from '@/lib/auth/password';
+import { grantDefaultRights } from '@/lib/auth/default-rights';
 import { normalizeRole, type CurrentUser } from '@/lib/auth/permissions';
 import { assignableRoles, canManage, canSee, sortUsers, type Role } from './rules';
 import { validateUserInput } from './validation';
@@ -233,7 +234,10 @@ export async function createUser(actor: Actor, input: Record<string, unknown>) {
     console.error('[users] insert failed:', error.message, error.code);
     throw new ServiceError(500, 'SERVER_ERROR', 'Could not create the user.');
   }
-  return { user: toRow(data as unknown as DbRow), tempPassword: password };
+  const created = toRow(data as unknown as DbRow);
+  // A new User starts with Customers, Products and Sales switched on (Figure 8); Human Resources stays off until granted.
+  if (created.role === 'user') await grantDefaultRights(actor.id, created.id);
+  return { user: created, tempPassword: password };
 }
 
 export async function updateUser(actor: Actor, id: number, input: Record<string, unknown>) {
@@ -305,7 +309,10 @@ export async function approveUser(actor: Actor, id: number) {
     throw new ServiceError(500, 'SERVER_ERROR', 'Could not approve the account.');
   }
   if (!data) throw new ServiceError(409, 'NOT_PENDING', 'This account is not waiting for approval.', 'Not pending');
-  return { user: toRow(data as unknown as DbRow) };
+  const approved = toRow(data as unknown as DbRow);
+  // Same starting point as an account an Admin creates: Customers, Products and Sales on, Human Resources off.
+  if (approved.role === 'user') await grantDefaultRights(actor.id, approved.id);
+  return { user: approved };
 }
 
 /** S1-DEV-06: a Superadmin changes a user's role (for example, makes them an Admin). */

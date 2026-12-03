@@ -129,7 +129,9 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
         </div>
 
         <div className={`${styles.bar} ${styles.hbar}`}>
-          {isAdmin ? (
+          {/* Figure 16 (Admin): status tabs on the left, "+ Add History" on the right.
+              Figure 17 (User): no tabs, so "+ Add History" is the only item and sits on the left. */}
+          {isAdmin && (
             <div className={styles.tabs} role="tablist" aria-label="Filter by status">
               {TABS.map((t) => (
                 <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? styles.on : ''} onClick={() => setTab(t)}>
@@ -137,8 +139,6 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
                 </button>
               ))}
             </div>
-          ) : (
-            <span />
           )}
           {perm.add && perm.salary && (
             <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={!rows} onClick={() => setForm({ mode: 'add' })}>
