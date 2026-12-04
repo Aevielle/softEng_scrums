@@ -147,3 +147,17 @@ div.ac { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .tw td.num { font-weight: 700; }
 /* Date input follows the theme like the other fields */
 .md input[type='date'] { color-scheme: light dark; }
+
+/* S4-DEV-02: Sale Details dialog (Figures 25 and 26) and Add / Edit Line */
+.md.wide { width: min(860px, 100%); }
+.dlgHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.dlgBar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 0 10px; }
+.dlgTotal { margin: 12px 4px 0; text-align: right; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* the dialog's table lives inside a dialog, so it uses the panel colour of the dialog, not the page gradient */
+.md .tw { border-radius: 14px; }
+.md .tw table { min-width: 0; }
+/* Add / Edit Line and Delete confirmation open on top of the Sale Details dialog */
+.overlay.top { z-index: 10002; }
+.preview { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--ac) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); }
+/* the toast must stay visible above both dialogs */
+.toast { z-index: 10005; }
