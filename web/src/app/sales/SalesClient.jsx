@@ -5,6 +5,7 @@ import { countByStatus, customerLabel, employeeLabel, filterSales, formatTotal }
 import { nextTransNo } from '@/lib/sales/form';
 import SaleForm from './SaleForm';
 import SaleDetailsDialog from './SaleDetailsDialog';
+import PaymentsDialog from './PaymentsDialog';
 import styles from './sales.module.css';
 
 const TABS = ['Active', 'Inactive', 'All'];
@@ -14,6 +15,7 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
   const [all, setAll] = useState(initial); // grows / changes as sales are added or edited
   const [form, setForm] = useState(null); // { mode: 'add' } | { mode: 'edit', row }
   const [details, setDetails] = useState(''); // transno whose Sale Details dialog is open
+  const [payments, setPayments] = useState(''); // transno whose Payments dialog is open
   const [next, setNext] = useState(nextNo); // the locked number the New Sale form shows
   const [toast, setToast] = useState(null); // { title, message, err }
   const [tab, setTab] = useState('All'); // Figure 23 opens on All; only Admins can change it
@@ -45,7 +47,8 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
     [all, q, tab, isAdmin]
   );
 
-  const showActions = perm.edit || perm.details;
+  // Everyone with the Sales module can open Payments (Rilaneh's mockup), so the Actions column is always there.
+  const showActions = true;
   const cols = 5 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
 
   return (
@@ -140,6 +143,11 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
                           Details
                         </button>
                       )}
+                      {!deleted && (
+                        <button type="button" className={`${styles.btn} ${styles.sm}`} onClick={() => setPayments(r.transno)}>
+                          Payments
+                        </button>
+                      )}
                       {!deleted && perm.edit && (
                         <button type="button" className={`${styles.btn} ${styles.sm}`} onClick={() => setForm({ mode: 'edit', row: r })}>
                           Edit
@@ -184,6 +192,15 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
           perm={linePerm}
           onClose={() => setDetails('')}
           onTotal={setTotal}
+          notify={notify}
+        />
+      )}
+
+      {payments && (
+        <PaymentsDialog
+          transno={payments}
+          isAdmin={isAdmin}
+          onClose={() => setPayments('')}
           notify={notify}
         />
       )}
