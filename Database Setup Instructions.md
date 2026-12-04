@@ -59,6 +59,7 @@ Note: The migration script is fully idempotent. You can re-run it multiple times
 - **Session User Context:** Reads the user ID from `app.current_user_id`. When testing triggers manually in the Supabase SQL Editor, set the current session user beforehand:
   ```sql
   SET LOCAL app.current_user_id = '1';
+  ```
 
 ### 4. S2-DBA-01: Active Customer & Product Views & Indexes (`008_s2_dba_01_active_views_and_indexes.sql`)
 - **Views:** Added `public.v_active_customers` and `public.v_active_products` for customer and product list screens (used by `S2-DEV-01` and `S2-DEV-04`).
@@ -67,6 +68,163 @@ Note: The migration script is fully idempotent. You can re-run it multiple times
 ### 5. S3-DBA-06: HR Indexes (`018_s3_dba_06_hr_indexes.sql`)
 
 - Indexes: Added 8 idempotent (CREATE INDEX IF NOT EXISTS) indexes across employee, department, job, and jobhistory for active records (is_deleted = false), dates, and history lookups.
+
+### 6. S4-DBA-03: Report Queries (`#161`)
+- **What it does:** Provides the seven standard report queries for Product Master List, Active Employees, All Employees, Employee Job History, and date-range Top N reports for Top Customers, Top Products, and Top Sales.
+- **Rules & Consistency:** Excludes soft-deleted rows (`is_deleted = true`) and builds on `public.v_sales_totals` and `public.v_sales_line_amounts` (`S4-DBA-01`) so Top Customers, Top Products, and Top Sales reconcile consistently for the same date range. Replace `:from_date`, `:to_date`, and `:top_n` with your target parameters when executing.
+
+#### 1. Product Master List
+```sql
+SELECT
+    p.prodcode,
+    p.description,
+    p.unit,
+    p.status,
+    public.get_product_price_as_of(p.prodcode, CURRENT_DATE) AS current_price
+FROM public.product p
+WHERE COALESCE(p.is_deleted, false) = false
+ORDER BY p.prodcode;
+```
+
+#### 2. Active Employees
+```sql
+SELECT
+    e.empno,
+    e.lastname,
+    e.firstname,
+    e.gender,
+    e.birthdate,
+    e.hiredate,
+    ecj.jobcode,
+    ecj.current_job,
+    ecj.deptcode,
+    ecj.current_department,
+    ecj.current_salary,
+    ecj.current_effdate
+FROM public.employee e
+LEFT JOIN public.v_employee_current_job ecj
+    ON ecj.empno = e.empno
+WHERE COALESCE(e.is_deleted, false) = false
+  AND e.sepdate IS NULL
+ORDER BY e.empno;
+```
+
+#### 3. All Employees
+```sql
+SELECT
+    e.empno,
+    e.lastname,
+    e.firstname,
+    e.gender,
+    e.birthdate,
+    e.hiredate,
+    e.sepdate,
+    CASE
+        WHEN e.sepdate IS NULL THEN 'Active'
+        ELSE 'Separated'
+    END AS employment_status,
+    ecj.jobcode,
+    ecj.current_job,
+    ecj.deptcode,
+    ecj.current_department,
+    ecj.current_salary,
+    ecj.current_effdate
+FROM public.employee e
+LEFT JOIN public.v_employee_current_job ecj
+    ON ecj.empno = e.empno
+WHERE COALESCE(e.is_deleted, false) = false
+ORDER BY e.empno;
+```
+
+#### 4. Employee Job History
+```sql
+SELECT
+    jh.empno,
+    e.lastname,
+    e.firstname,
+    jh.effdate,
+    jh.jobcode,
+    j.jobdesc,
+    jh.deptcode,
+    d.deptname,
+    jh.salary
+FROM public.jobhistory jh
+JOIN public.employee e
+    ON e.empno = jh.empno
+LEFT JOIN public.job j
+    ON j.jobcode = jh.jobcode
+   AND COALESCE(j.is_deleted, false) = false
+LEFT JOIN public.department d
+    ON d.deptcode = jh.deptcode
+   AND COALESCE(d.is_deleted, false) = false
+WHERE COALESCE(jh.is_deleted, false) = false
+  AND COALESCE(e.is_deleted, false) = false
+ORDER BY jh.empno, jh.effdate DESC;
+```
+
+#### 5. Top Customers (Date Range + Top N)
+```sql
+SELECT
+    st.custno,
+    c.custname,
+    COUNT(DISTINCT st.transno) AS transaction_count,
+    COALESCE(SUM(st.total_amount), 0.00)::numeric(12,2) AS total_sales
+FROM public.v_sales_totals st
+JOIN public.customer c
+    ON c.custno = st.custno
+WHERE COALESCE(st.is_deleted, false) = false
+  AND COALESCE(c.is_deleted, false) = false
+  AND st.salesdate BETWEEN :from_date AND :to_date
+GROUP BY
+    st.custno,
+    c.custname
+ORDER BY total_sales DESC, st.custno
+LIMIT :top_n;
+```
+
+#### 6. Top Products (Date Range + Top N)
+```sql
+SELECT
+    sla.prodcode,
+    p.description,
+    p.unit,
+    COALESCE(SUM(sla.quantity), 0.00)::numeric(12,2) AS total_quantity,
+    COALESCE(SUM(sla.line_amount), 0.00)::numeric(12,2) AS total_sales
+FROM public.v_sales_line_amounts sla
+JOIN public.product p
+    ON p.prodcode = sla.prodcode
+WHERE COALESCE(p.is_deleted, false) = false
+  AND sla.salesdate BETWEEN :from_date AND :to_date
+GROUP BY
+    sla.prodcode,
+    p.description,
+    p.unit
+ORDER BY total_sales DESC, sla.prodcode
+LIMIT :top_n;
+```
+
+#### 7. Top Sales (Date Range + Top N)
+```sql
+SELECT
+    st.transno,
+    st.salesdate,
+    st.custno,
+    c.custname,
+    st.empno,
+    e.lastname || ', ' || e.firstname AS employee_name,
+    st.total_amount
+FROM public.v_sales_totals st
+LEFT JOIN public.customer c
+    ON c.custno = st.custno
+   AND COALESCE(c.is_deleted, false) = false
+LEFT JOIN public.employee e
+    ON e.empno = st.empno
+   AND COALESCE(e.is_deleted, false) = false
+WHERE COALESCE(st.is_deleted, false) = false
+  AND st.salesdate BETWEEN :from_date AND :to_date
+ORDER BY st.total_amount DESC, st.transno
+LIMIT :top_n;
+```
 
 ### Manual Backup & Restore (pg_dump / pg_restore)
 Use these step-by-step commands to back up the public schema from a source database and restore it into a target or test database using PostgreSQL 17 client tools. No shell (.sh) scripts are needed.
