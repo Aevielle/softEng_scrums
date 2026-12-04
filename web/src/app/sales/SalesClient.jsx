@@ -4,14 +4,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { countByStatus, customerLabel, employeeLabel, filterSales, formatTotal } from '@/lib/sales/filter';
 import { nextTransNo } from '@/lib/sales/form';
 import SaleForm from './SaleForm';
+import SaleDetailsDialog from './SaleDetailsDialog';
 import styles from './sales.module.css';
 
 const TABS = ['Active', 'Inactive', 'All'];
 const byNo = (a, b) => a.transno.localeCompare(b.transno);
 
-export default function SalesClient({ initial, isAdmin, perm, options, nextNo }) {
+export default function SalesClient({ initial, isAdmin, perm, linePerm, options, nextNo }) {
   const [all, setAll] = useState(initial); // grows / changes as sales are added or edited
   const [form, setForm] = useState(null); // { mode: 'add' } | { mode: 'edit', row }
+  const [details, setDetails] = useState(''); // transno whose Sale Details dialog is open
   const [next, setNext] = useState(nextNo); // the locked number the New Sale form shows
   const [toast, setToast] = useState(null); // { title, message, err }
   const [tab, setTab] = useState('All'); // Figure 23 opens on All; only Admins can change it
@@ -32,6 +34,9 @@ export default function SalesClient({ initial, isAdmin, perm, options, nextNo })
     setNext(nextTransNo([row.transno, next]));
   }
 
+  // The Sale Details dialog changed a line: the list shows the new total at once (it is worked out on the server).
+  const setTotal = (transno, total) => setAll((l) => l.map((x) => (x.transno === transno ? { ...x, total } : x)));
+
   const counts = useMemo(() => countByStatus(all), [all]);
 
   // A User's rows are already Active-only from the server, so the status filter is skipped for them.
@@ -40,7 +45,7 @@ export default function SalesClient({ initial, isAdmin, perm, options, nextNo })
     [all, q, tab, isAdmin]
   );
 
-  const showActions = perm.edit;
+  const showActions = perm.edit || perm.details;
   const cols = 5 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
 
   return (
@@ -129,8 +134,13 @@ export default function SalesClient({ initial, isAdmin, perm, options, nextNo })
                   {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
                   {showActions && (
                     <td className={styles.ac}>
-                      {/* A deleted sale cannot be edited (the server refuses it too) */}
-                      {!deleted && (
+                      {/* A deleted sale cannot be opened for changes (the server refuses it too) */}
+                      {!deleted && perm.details && (
+                        <button type="button" className={`${styles.btn} ${styles.sm}`} onClick={() => setDetails(r.transno)}>
+                          Details
+                        </button>
+                      )}
+                      {!deleted && perm.edit && (
                         <button type="button" className={`${styles.btn} ${styles.sm}`} onClick={() => setForm({ mode: 'edit', row: r })}>
                           Edit
                         </button>
@@ -163,6 +173,17 @@ export default function SalesClient({ initial, isAdmin, perm, options, nextNo })
           options={options}
           onClose={closeForm}
           onSaved={upsert}
+          notify={notify}
+        />
+      )}
+
+      {details && (
+        <SaleDetailsDialog
+          transno={details}
+          isAdmin={isAdmin}
+          perm={linePerm}
+          onClose={() => setDetails('')}
+          onTotal={setTotal}
           notify={notify}
         />
       )}

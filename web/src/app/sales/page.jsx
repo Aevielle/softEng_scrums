@@ -3,6 +3,7 @@ import { navGroups } from '@/lib/auth/nav';
 import { rightsFor } from '@/lib/auth/rights';
 import { listSales, listSaleOptions, peekNextTransNo } from '@/lib/sales/service';
 import { SALES_RIGHTS } from '@/lib/sales/rights';
+import { LINE_RIGHTS } from '@/lib/salesdetail/rights';
 import dash from '../dashboard/dashboard.module.css';
 import Sidebar from '../dashboard/Sidebar';
 import TopBar from '../dashboard/TopBar';
@@ -25,6 +26,13 @@ export default async function SalesPage() {
   const perm = {
     add: rights.has(SALES_RIGHTS.add),
     edit: rights.has(SALES_RIGHTS.edit),
+    details: rights.has(SALES_RIGHTS.details), // the Details button
+  };
+  // What the Sale Details dialog may offer. Hiding is only a courtesy: every line route checks the same rights again.
+  const linePerm = {
+    add: rights.has(LINE_RIGHTS.add),
+    edit: rights.has(LINE_RIGHTS.edit),
+    del: rights.has(LINE_RIGHTS.del),
   };
 
   // Drop-down contents and the locked number are only needed by someone who can open the form.
@@ -51,7 +59,7 @@ export default async function SalesPage() {
           firstName={user.firstName}
           email={user.email}
         />
-        <SalesClient initial={rows} isAdmin={isAdmin} perm={perm} options={options} nextNo={nextNo} />
+        <SalesClient initial={rows} isAdmin={isAdmin} perm={perm} linePerm={linePerm} options={options} nextNo={nextNo} />
         <DashFooter />
       </main>
     </div>
