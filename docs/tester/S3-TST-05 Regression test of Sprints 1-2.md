@@ -23,7 +23,7 @@ No seeder or `npm test` pretest hook was run. It writes user accounts to the con
 | Test group | Result |
 |---|---|
 | All unit tests, attempted with local placeholder Supabase settings | **Fail / environment blocked** — 28 suites, 314 tests; 26 suites passed (306 tests), 2 suites failed (8 tests). |
-| Unit tests excluding the two database-dependent suites | **Pass** — 26 suites, 304 tests. |
+| Sprint 1–2 unit tests, excluding the two database-dependent suites and the Sprint 3 helper suite | **Pass** — 25 suites, 296 tests. |
 | Browser E2E and database integration | **Not run** — require the configured non-loopback test project and its seeded accounts. |
 | Manual cases in the Sprint 1 and Sprint 2 plans | **Not run** — no live-account or test-database actions were authorized. |
 
@@ -40,16 +40,16 @@ $env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
 
 Result: **Fail / environment blocked** — 26 suites passed, 2 failed; 306 tests passed and 8 timed out after the two suites could not reach a local Supabase service.
 
-The isolated regression rerun excluded those two database-dependent suites:
+The isolated regression rerun excluded those two database-dependent suites and the Sprint 3 helper suite so its result is specific to Sprint 1 and Sprint 2:
 
 ```powershell
 Set-Location 'web'
 $env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
 $env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
-.\node_modules\.bin\jest.cmd --runInBand src/test/unit --testPathIgnorePatterns dashboard.test.jsx login.test.jsx
+.\node_modules\.bin\jest.cmd --runInBand src/test/unit --testPathIgnorePatterns dashboard.test.jsx login.test.jsx departments-jobs.test.jsx
 ```
 
-Result: **Pass** — 26 suites, 304 tests.
+Result: **Pass** — 25 suites, 296 tests.
 
 The 8 timeouts are test-environment failures, not verified application defects. No bug Issue was created from them. The five previously reported User Management bugs remain open and were not retested: #268 Add User, #269 edit User, #270 approve pending account, #271 Make Admin, and #272 last active Superadmin protection.
 
