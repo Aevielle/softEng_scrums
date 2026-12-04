@@ -1,0 +1,59 @@
+// Pure helpers shared by the page (browser) and the API route, so search and tabs behave the same everywhere.
+// No server-only imports here: this file is bundled into the browser. (Same idea as lib/customers/filter.ts.)
+
+export type StatusTab = 'Active' | 'Inactive' | 'All';
+
+export type SaleRow = {
+  transno: string;
+  /** DATE column, "YYYY-MM-DD". Shown as-is, never run through Date (no time-zone shift). */
+  salesdate: string;
+  custno: string;
+  custname: string;
+  empno: string;
+  /** "Maria Santos". */
+  empname: string;
+  /** Worked out from the lines by v_sales_totals (0 for a deleted sale). Never typed, never sent by the browser. */
+  total: number;
+  /** Only present for Admin / Superadmin. A User never receives these two fields. */
+  status?: 'Active' | 'Inactive';
+  stamp?: string | null;
+};
+
+/** One option of the Customer / Salesperson drop-downs. */
+export type PickOption = { value: string; label: string };
+
+export function countByStatus(rows: SaleRow[]) {
+  const active = rows.filter((r) => r.status === 'Active').length;
+  return { Active: active, Inactive: rows.length - active, All: rows.length };
+}
+
+/** Total as pesos, like Rilaneh's mockup: ₱234.50. */
+export const formatTotal = (n: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
+
+/** "C-001 — Acme Corporation", the same text in the list and in the drop-downs (Figures 23 and 24). */
+export const customerLabel = (r: { custno: string; custname: string }) => `${r.custno} — ${r.custname}`;
+export const employeeLabel = (r: { empno: string; empname: string }) => `${r.empno} — ${r.empname}`;
+
+/**
+ * Search runs on every column the list shows (number, date, customer, salesperson, total).
+ * Case and outer spaces are ignored. Rows without a `status` (a User's rows) are never removed by the status tab.
+ */
+export function filterSales(rows: SaleRow[], opts: { q?: string; status?: StatusTab }): SaleRow[] {
+  const q = (opts.q ?? '').trim().toLowerCase();
+  const status = opts.status ?? 'All';
+
+  return rows.filter((r) => {
+    if (status !== 'All' && r.status !== undefined && r.status !== status) return false;
+    if (!q) return true;
+    return [
+      r.transno,
+      r.salesdate,
+      r.custno,
+      r.custname,
+      r.empno,
+      r.empname,
+      r.total.toFixed(2),
+      formatTotal(r.total),
+    ].some((v) => v.toLowerCase().includes(q));
+  });
+}

@@ -1,0 +1,178 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { countByStatus, customerLabel, employeeLabel, filterSales, formatTotal } from '@/lib/sales/filter';
+import { nextTransNo } from '@/lib/sales/form';
+import SaleForm from './SaleForm';
+import styles from './sales.module.css';
+
+const TABS = ['Active', 'Inactive', 'All'];
+const byNo = (a, b) => a.transno.localeCompare(b.transno);
+
+export default function SalesClient({ initial, isAdmin, perm, options, nextNo }) {
+  const [all, setAll] = useState(initial); // grows / changes as sales are added or edited
+  const [form, setForm] = useState(null); // { mode: 'add' } | { mode: 'edit', row }
+  const [next, setNext] = useState(nextNo); // the locked number the New Sale form shows
+  const [toast, setToast] = useState(null); // { title, message, err }
+  const [tab, setTab] = useState('All'); // Figure 23 opens on All; only Admins can change it
+  const [q, setQ] = useState('');
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const notify = (title, message, err = false) => setToast({ title, message, err });
+  const closeForm = () => setForm(null);
+
+  // A saved sale replaces its old row (edit) or joins the list (add); the next locked number moves on.
+  function upsert(row) {
+    setAll((l) => [...l.filter((x) => x.transno !== row.transno), row].sort(byNo));
+    setNext(nextTransNo([row.transno, next]));
+  }
+
+  const counts = useMemo(() => countByStatus(all), [all]);
+
+  // A User's rows are already Active-only from the server, so the status filter is skipped for them.
+  const rows = useMemo(
+    () => filterSales(all, { q, status: isAdmin ? tab : 'All' }),
+    [all, q, tab, isAdmin]
+  );
+
+  const showActions = perm.edit;
+  const cols = 5 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
+
+  return (
+    <>
+      {isAdmin && (
+        <section className={styles.cards} aria-label="Sales totals">
+          {[
+            ['Total records', counts.All, styles.cTotal],
+            ['Active', counts.Active, styles.cActive],
+            ['Inactive', counts.Inactive, styles.cInactive],
+          ].map(([label, n, tone]) => (
+            <div key={label} className={`${styles.sc} ${tone}`}>
+              <span>{label}</span>
+              <strong>{n}</strong>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <div className={styles.bar}>
+        <div className={styles.filters}>
+          {isAdmin && (
+            <div className={styles.tabs} role="tablist" aria-label="Filter by status">
+              {TABS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  className={tab === t ? styles.on : ''}
+                  onClick={() => setTab(t)}
+                >
+                  {t} ({counts[t]})
+                </button>
+              ))}
+            </div>
+          )}
+
+          <input
+            type="search"
+            className={styles.search}
+            placeholder="Search sales..."
+            aria-label="Search sales"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+
+        {perm.add && (
+          <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={() => setForm({ mode: 'add' })}>
+            + New Sale
+          </button>
+        )}
+      </div>
+
+      <div className={styles.tw}>
+        <table>
+          <thead>
+            <tr>
+              <th>Trans No</th>
+              <th>Sales Date</th>
+              <th>Customer</th>
+              <th>Employee</th>
+              <th className={styles.num}>Total</th>
+              {isAdmin && <th>Status</th>}
+              {isAdmin && <th>Stamp</th>}
+              {showActions && <th>Actions</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const deleted = isAdmin && r.status === 'Inactive';
+              return (
+                <tr key={r.transno} className={deleted ? styles.deleted : ''}>
+                  <td><b>{r.transno}</b></td>
+                  <td>{r.salesdate}</td>
+                  <td>{customerLabel(r)}</td>
+                  <td>{employeeLabel(r)}</td>
+                  {/* Calculated from the lines on the server; a deleted sale arrives as 0 */}
+                  <td className={styles.num}>{formatTotal(r.total)}</td>
+                  {isAdmin && (
+                    <td>
+                      <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
+                    </td>
+                  )}
+                  {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                  {showActions && (
+                    <td className={styles.ac}>
+                      {/* A deleted sale cannot be edited (the server refuses it too) */}
+                      {!deleted && (
+                        <button type="button" className={`${styles.btn} ${styles.sm}`} onClick={() => setForm({ mode: 'edit', row: r })}>
+                          Edit
+                        </button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={cols} className={styles.empty}>
+                  {q.trim() ? 'No sales match your search.' : 'No sales yet.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <p className={styles.count} role="status" aria-live="polite">
+        Showing {rows.length} of {all.length}
+      </p>
+
+      {form && (
+        <SaleForm
+          mode={form.mode}
+          row={form.row}
+          nextNo={next}
+          options={options}
+          onClose={closeForm}
+          onSaved={upsert}
+          notify={notify}
+        />
+      )}
+
+      {toast && (
+        <div className={`${styles.toast} ${toast.err ? styles.err : ''}`} role="status">
+          <b>{toast.title}</b>
+          <span>{toast.message}</span>
+        </div>
+      )}
+    </>
+  );
+}
