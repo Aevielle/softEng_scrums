@@ -2,22 +2,22 @@
 
 ## Overall readiness
 
-**Not ready for presentation based on current test evidence.** The offline-capable unit suites passed, but the complete end-to-end sales-to-report flow has not been run, the report feature is absent from the current `main` snapshot, and database-backed/manual cases remain unverified. This report is a status summary, not an approval to present the system as fully tested.
+**Not ready for presentation based on current test evidence.** The offline-capable unit suites passed, but the complete end-to-end sales-to-report flow has not been run, the report application feature is absent from the current `main` snapshot, and database-backed/manual cases remain unverified. This report is a status summary, not an approval to present the system as fully tested.
 
-The test plans and regression record are in separate task branches/PRs: S4-TST-01 #302, S4-TST-02 #303, S4-TST-03 #304, S4-TST-04 #305, and S4-TST-05 #306. These PRs were open at the time this sign-off was prepared; their changes are not yet part of `main`.
+The test plans and regression record were merged into `main` through S4-TST-01 #302, S4-TST-02 #303, S4-TST-03 #304, S4-TST-04 #305, and S4-TST-05 #306. The sign-off PR #308 remains open.
 
 ## Test summary by module
 
 | Module / sprint | What was verified | Result and remaining work |
 |---|---|---|
-| Sprint 1: authentication, User Management, rights | Unit regression on the current `main` snapshot; authentication/dashboard tests needing a live database were excluded from the passing subset. | **Partial.** The full run has 8 timeouts/errors in `dashboard.test.jsx` and `auth/login.test.jsx` because local Supabase is unavailable. E2E/manual cases were not run. |
-| Sprint 2: Customers, Products, price history | Unit regression, including the updated customer-balance fixtures and tests. | **Partial.** Offline-capable unit tests pass; manual and database integration cases were not run. |
+| Sprint 1: authentication, User Management, rights | Unit regression on the current `main` snapshot; authentication/dashboard suites needing a live database were excluded from the offline-capable subset. | **Partial.** The full run has 8 timeouts/errors across `dashboard.test.jsx` and `auth/login.test.jsx` because local Supabase is unavailable. E2E/manual cases were not run. |
+| Sprint 2: Customers, Products, price history | Unit regression, including updated customer-balance fixtures and tests. | **Partial.** Offline-capable unit tests pass; manual and database integration cases were not run. |
 | Sprint 3: HR, employee/job history | Unit regression includes the available HR and job-history helper/API tests. | **Partial.** Manual authorization/data cases were not run. Future-effective job history remains an open known bug (#299) and was not retested here. |
-| Sprint 4: Sales and historical pricing | 12 isolated sales helper tests pass in #302; test plan covers list/search, sale/line validation, line totals, and price selection by sales date. | **Partial.** Sales list/database writes, real price-as-of-date behavior, and line add/edit/delete were not manually exercised. |
-| Sprint 4: Payments and balances | 13 isolated payment helper tests pass in #303; plan covers payment validation, OR numbers, filters, and centavo arithmetic. | **Partial.** Payment writes, missing-sale refusal, sale/customer balance views, and deleted-record behavior were not manually exercised. |
+| Sprint 4: Sales and historical pricing | 12 sales helper tests pass in #302; the merged test plan covers list/search, sale/line validation, line totals, and price selection by sales date. | **Partial.** Sales list/database writes, real price-as-of-date behavior, and line add/edit/delete were not manually exercised. |
+| Sprint 4: Payments and balances | 13 payment helper tests pass in #303; the merged plan covers payment validation, OR numbers, filters, and centavo arithmetic. | **Partial.** Payment writes, missing-sale refusal, sale/customer balance views, and deleted-record behavior were not manually exercised. |
 | Sprint 4: Reports | A twelve-case test plan is prepared in #304. | **Blocked.** Report screens, routes, and query services are absent from current `main`; demo-data, date-range, Top N, rights, print/PDF, and reconciliation tests could not run. |
 | Sprint 4: Register-to-reports E2E | The complete flow and screenshot requirements are documented in #305. | **Blocked / not run.** The configured test project is remote, and no isolated test environment was available or authorized; reports are also missing. No screenshots were captured. |
-| Sprint 1–4 automated unit regression | 29 offline-capable suites passed; customer-balance test fixtures were updated for the S4 balance view. | **Partial.** Full run: 29 passed and 2 database-dependent suites blocked, with 388 tests passing and 8 failing due to the unavailable local Supabase service. See #306. |
+| Sprint 1–4 automated unit regression | Latest `main`: 31 offline-capable suites passed, 411 tests; includes sales/payment helper tests. | **Partial.** Full run: 31 suites passed, 2 database-dependent suites failed with 8 timeouts/errors; 413 tests passed, 8 failed (421 total) because local Supabase is unavailable. See #306 for the original regression record. |
 
 ## Bugs and fixes
 
