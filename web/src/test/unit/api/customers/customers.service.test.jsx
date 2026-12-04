@@ -118,7 +118,9 @@ describe('updateCustomer', () => {
 
   it('writes an EDITED stamp (CUS-19)', async () => {
     const q = chain({ data: [{ ...dbRow, stamp: 'EDITED a@test.com now' }], error: null });
-    supabaseAdmin.from.mockReturnValueOnce(q);
+    supabaseAdmin.from
+      .mockReturnValueOnce(q)
+      .mockReturnValueOnce(chain({ data: [{ custno: 'C001', balance: 0 }], error: null }));
     const { customer } = await updateCustomer(admin, 'C001', input);
     expect(q.update.mock.calls[0][0].stamp).toMatch(/EDITED/);
     expect(customer.stamp).toMatch(/EDITED/);
