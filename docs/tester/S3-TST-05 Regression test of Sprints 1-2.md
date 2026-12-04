@@ -1,7 +1,7 @@
 # S3-TST-05: Sprint 1 and Sprint 2 Regression
 
-**Run date:** 2026-12-04  
-**Branch base:** `origin/main` at `d7d2d01`  
+**Run date:** 2026-12-04
+**Branch base:** `origin/main` at `d7d2d01`
 **Scope:** Sprint 1 authentication, User Management and rights; Sprint 2 Customers, Products, price history and per-right authorization.
 
 ## Test files and run commands
