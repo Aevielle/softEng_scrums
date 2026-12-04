@@ -1,4 +1,4 @@
-# Hope, Inc. ERP - Wireframes (S3-UIX-01)
+# Hope, Inc. ERP - Wireframes (S3-UIX-02)
 
 This document contains the wireframes (layout only) for the Employee list, the Add and Edit form, and the employee profile. Following Figures 15, 16, 17 and 20 in the Student Guide.
 

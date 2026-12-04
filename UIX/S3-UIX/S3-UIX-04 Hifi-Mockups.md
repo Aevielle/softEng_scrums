@@ -1,4 +1,4 @@
-# Hope, Inc. ERP - Hi-fi Mockups (S1-UIX-04)
+# Hope, Inc. ERP - Hi-fi Mockups (S3-UIX-04)
 
 This document contains the hi-fi mockups for the Sprint 3.
 
