@@ -11,7 +11,7 @@ const byOr = (a, b) => a.paydate.localeCompare(b.paydate) || a.orno.localeCompar
 
 // Payments of one sale (wireframe S4-UIX-02, screen 01, right side). Admins see status tabs, Status and Stamp
 // (deleted payments are shaded); Users see Active payments only. Total / Paid / Balance are worked out on the server.
-export default function PaymentsDialog({ transno, isAdmin, onClose, notify }) {
+export default function PaymentsDialog({ transno, isAdmin, onClose, onSummary, notify }) {
   const [data, setData] = useState(null); // { sale, deleted, payments, summary, canAdd, nextOr }
   const [loadErr, setLoadErr] = useState('');
   const [tab, setTab] = useState('All');
@@ -47,6 +47,7 @@ export default function PaymentsDialog({ transno, isAdmin, onClose, notify }) {
 
   // Applies what the server returned: the new payment and the new Total / Paid / Balance.
   function applySaved(res) {
+    onSummary?.(transno, res.summary); // the Sales list behind the dialog updates Paid and Balance too
     setData((d) => {
       const payments = res.payment ? [...d.payments.filter((p) => p.orno !== res.payment.orno), res.payment].sort(byOr) : d.payments;
       const used = [...payments.map((p) => p.orno)];

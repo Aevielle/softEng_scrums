@@ -37,7 +37,15 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
   }
 
   // The Sale Details dialog changed a line: the list shows the new total at once (it is worked out on the server).
-  const setTotal = (transno, total) => setAll((l) => l.map((x) => (x.transno === transno ? { ...x, total } : x)));
+  // The balance moves with it: total - paid, in centavos so a floating point error never shows.
+  const setTotal = (transno, total) =>
+    setAll((l) =>
+      l.map((x) => (x.transno === transno ? { ...x, total, balance: (Math.round(total * 100) - Math.round(x.paid * 100)) / 100 } : x))
+    );
+
+  // The Payments dialog added a payment: the list shows the new Paid and Balance at once (the server worked them out).
+  const setPaid = (transno, summary) =>
+    setAll((l) => l.map((x) => (x.transno === transno ? { ...x, total: summary.total, paid: summary.paid, balance: summary.balance } : x)));
 
   const counts = useMemo(() => countByStatus(all), [all]);
 
@@ -49,7 +57,7 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
 
   // Everyone with the Sales module can open Payments (Rilaneh's mockup), so the Actions column is always there.
   const showActions = true;
-  const cols = 5 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
+  const cols = 7 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
 
   return (
     <>
@@ -113,6 +121,8 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
               <th>Customer</th>
               <th>Employee</th>
               <th className={styles.num}>Total</th>
+              <th className={styles.num}>Paid</th>
+              <th className={styles.num}>Balance</th>
               {isAdmin && <th>Status</th>}
               {isAdmin && <th>Stamp</th>}
               {showActions && <th>Actions</th>}
@@ -129,6 +139,9 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
                   <td>{employeeLabel(r)}</td>
                   {/* Calculated from the lines on the server; a deleted sale arrives as 0 */}
                   <td className={styles.num}>{formatTotal(r.total)}</td>
+                  {/* Paid and Balance come from Geliz's v_sale_payment_balances; a fully paid sale shows 0 */}
+                  <td className={styles.num}>{formatTotal(r.paid)}</td>
+                  <td className={styles.num}>{formatTotal(r.balance)}</td>
                   {isAdmin && (
                     <td>
                       <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
@@ -201,6 +214,7 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
           transno={payments}
           isAdmin={isAdmin}
           onClose={() => setPayments('')}
+          onSummary={setPaid}
           notify={notify}
         />
       )}
