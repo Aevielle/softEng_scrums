@@ -18,6 +18,20 @@ const SELECT = 'custno, custname, address, payterm, stamp, is_deleted';
 const asError = (e: { message?: string; code?: string; details?: string }) =>
   new Error(`[${e.code ?? '?'}] ${e.message ?? 'Database error'}${e.details ? ` (${e.details})` : ''}`);
 
+/**
+ * custno -> total balance, read from Geliz's v_customer_payment_balances (S4-DBA-02): the sum of the customer's ACTIVE
+ * sales minus their ACTIVE payments. The view only holds active customers, so a deleted customer reads 0.00 (a customer
+ * can only be deleted when it has no active sales anyway). The sale-by-sale numbers come from the same view family,
+ * so this total always matches the Sales list.
+ */
+async function balances(custno?: string): Promise<Map<string, number>> {
+  let q = supabaseAdmin.from('v_customer_payment_balances').select('custno, balance');
+  if (custno) q = q.eq('custno', custno);
+  const { data, error } = await q;
+  if (error) throw asError(error);
+  return new Map((data ?? []).map((r) => [String(r.custno), Number(r.balance ?? 0)]));
+}
+
 export async function listCustomers(actor: Actor): Promise<CustomerRow[]> {
   const isAdmin = actor.role !== 'user';
 
@@ -27,7 +41,8 @@ export async function listCustomers(actor: Actor): Promise<CustomerRow[]> {
       .select(SELECT)
       .order('custno', { ascending: true });
     if (error) throw asError(error);
-    return (data ?? []).map((r) => toRow(r as DbCustomer, actor)) as CustomerRow[];
+    const bal = await balances();
+    return (data ?? []).map((r) => toRow(r as DbCustomer, actor, bal.get(String(r.custno)) ?? 0)) as CustomerRow[];
   }
 
   // A User never receives stamp or status. We filter on is_deleted without selecting it.
@@ -37,7 +52,8 @@ export async function listCustomers(actor: Actor): Promise<CustomerRow[]> {
     .eq('is_deleted', false)
     .order('custno', { ascending: true });
   if (error) throw error;
-  return (data ?? []) as CustomerRow[];
+  const bal = await balances();
+  return (data ?? []).map((r) => ({ ...r, balance: bal.get(String(r.custno)) ?? 0 })) as CustomerRow[];
 }
 
 export type CustomerCounts = { total: number; active: number; inactive: number };
@@ -74,8 +90,8 @@ type DbCustomer = {
 };
 
 /** Same shape the list uses: Admins get status + stamp, a User never does. is_deleted itself never leaves the server. */
-function toRow(r: DbCustomer, actor: Actor): CustomerRow {
-  const base = { custno: r.custno, custname: r.custname, address: r.address, payterm: r.payterm };
+function toRow(r: DbCustomer, actor: Actor, balance: number): CustomerRow {
+  const base = { custno: r.custno, custname: r.custname, address: r.address, payterm: r.payterm, balance };
   if (actor.role === 'user') return base;
   return { ...base, status: r.is_deleted ? 'Inactive' : 'Active', stamp: r.stamp };
 }
@@ -117,7 +133,7 @@ export async function createCustomer(actor: CurrentUser, input: unknown) {
       .select(SELECT)
       .single();
 
-    if (!error) return { customer: toRow(data as DbCustomer, actor) };
+    if (!error) return { customer: toRow(data as DbCustomer, actor, 0) }; // a brand-new customer has no sales yet
     if (error.code !== '23505') throw dbProblem(error) ?? error;
   }
   throw new ServiceError(409, 'CONFLICT', 'Someone else added a customer at the same time. Please save again.', 'Try again');
@@ -136,7 +152,7 @@ export async function updateCustomer(actor: CurrentUser, custno: string, input: 
     .eq('is_deleted', false)
     .select(SELECT);
   if (error) throw dbProblem(error) ?? error;
-  if (data?.length) return { customer: toRow(data[0] as DbCustomer, actor) };
+  if (data?.length) return { customer: toRow(data[0] as DbCustomer, actor, (await balances(custno)).get(custno) ?? 0) };
 
   // Nothing updated: it does not exist, or it is deleted.
   const existing = await supabaseAdmin.from('customer').select('custno').eq('custno', custno).maybeSingle();
@@ -210,7 +226,7 @@ export async function deleteCustomer(actor: CurrentUser, custno: string) {
     throw error;
   }
   if (!data?.length) throw new ServiceError(409, 'DELETED', `Customer ${custno} is already deleted.`, 'Already deleted');
-  return { customer: toRow(data[0] as DbCustomer, actor) };
+  return { customer: toRow(data[0] as DbCustomer, actor, (await balances(custno)).get(custno) ?? 0) };
 }
 
 /** Restore: Admin and Superadmin only (a User is refused whatever rights they hold). The row keeps its old links. */
@@ -233,5 +249,5 @@ export async function restoreCustomer(actor: CurrentUser, custno: string) {
     .select(SELECT);
   if (error) throw error;
   if (!data?.length) throw new ServiceError(409, 'ACTIVE', `Customer ${custno} is already active.`, 'Already active');
-  return { customer: toRow(data[0] as DbCustomer, actor) };
+  return { customer: toRow(data[0] as DbCustomer, actor, (await balances(custno)).get(custno) ?? 0) };
 }

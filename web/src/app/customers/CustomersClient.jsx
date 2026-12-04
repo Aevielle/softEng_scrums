@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { countByStatus, filterCustomers } from '@/lib/customers/filter';
+import { formatTotal } from '@/lib/sales/filter';
 import CustomerForm from './CustomerForm';
 import DeleteCustomerDialog from './DeleteCustomerDialog';
 import styles from './customers.module.css';
@@ -70,7 +71,7 @@ export default function CustomersClient({ initial, isAdmin, perm }) {
   );
 
   const showActions = perm.edit || perm.del || isAdmin; // Admins always see Restore on deleted rows
-  const cols = 4 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
+  const cols = 5 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
 
   return (
     <>
@@ -133,6 +134,7 @@ export default function CustomersClient({ initial, isAdmin, perm }) {
               <th>Customer Name</th>
               <th>Address</th>
               <th>Pay Terms</th>
+              <th className={styles.num}>Balance</th>
               {isAdmin && <th>Status</th>}
               {isAdmin && <th>Stamp</th>}
               {showActions && <th>Actions</th>}
@@ -147,6 +149,8 @@ export default function CustomersClient({ initial, isAdmin, perm }) {
                   <td>{r.custname}</td>
                   <td>{r.address || '—'}</td>
                   <td>{r.payterm || '—'}</td>
+                  {/* Total balance from Geliz's v_customer_payment_balances (active sales minus active payments) */}
+                  <td className={styles.num}>{formatTotal(r.balance)}</td>
                   {isAdmin && (
                     <td>
                       <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>

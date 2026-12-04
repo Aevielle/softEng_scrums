@@ -59,13 +59,31 @@ async function totals(transno?: string): Promise<Map<string, number>> {
   return new Map((data ?? []).map((r) => [String(r.transno), Number(r.total_amount ?? 0)]));
 }
 
+type Balance = { paid: number; balance: number };
+
+/**
+ * transno -> Paid and Balance, read from Geliz's v_sale_payment_balances (S4-DBA-02): Paid is the sum of the ACTIVE
+ * payments and Balance is the sale total minus Paid. The view only holds active sales, so a deleted sale has no row
+ * and reads 0 / 0. This is the same view the Payments dialog and the Customers list use, so the numbers agree.
+ */
+async function balances(transno?: string): Promise<Map<string, Balance>> {
+  let q = supabaseAdmin.from('v_sale_payment_balances').select('transno, total_payments, balance');
+  if (transno) q = q.eq('transno', transno);
+  const { data, error } = await q;
+  if (error) throw asError(error);
+  return new Map(
+    (data ?? []).map((r) => [String(r.transno), { paid: Number(r.total_payments ?? 0), balance: Number(r.balance ?? 0) }])
+  );
+}
+
 /** Same shape the list uses: Admins get status + stamp, a User never does. */
 function toRow(
   r: DbSale,
   actor: Actor,
   custs: Map<string, string>,
   emps: Map<string, string>,
-  tot: Map<string, number>
+  tot: Map<string, number>,
+  bal: Map<string, Balance>
 ): SaleRow {
   const deleted = !!r.is_deleted;
   const base: SaleRow = {
@@ -77,14 +95,16 @@ function toRow(
     empname: emps.get(r.empno) ?? '',
     // A deleted sale always shows 0.00, even if the view were ever changed.
     total: deleted ? 0 : (tot.get(r.transno) ?? 0),
+    paid: deleted ? 0 : (bal.get(r.transno)?.paid ?? 0),
+    balance: deleted ? 0 : (bal.get(r.transno)?.balance ?? 0),
   };
   if (actor.role === 'user') return base;
   return { ...base, status: deleted ? 'Inactive' : 'Active', stamp: r.stamp ?? null };
 }
 
 async function oneRow(actor: Actor, r: DbSale): Promise<SaleRow> {
-  const [custs, emps, tot] = await Promise.all([customerNames(), employeeNames(), totals(r.transno)]);
-  return toRow(r, actor, custs, emps, tot);
+  const [custs, emps, tot, bal] = await Promise.all([customerNames(), employeeNames(), totals(r.transno), balances(r.transno)]);
+  return toRow(r, actor, custs, emps, tot, bal);
 }
 
 // ---------------------------------------------------------------------------
@@ -104,8 +124,8 @@ export async function listSales(actor: Actor): Promise<SaleRow[]> {
   const { data, error } = await q.order('transno', { ascending: true });
   if (error) throw asError(error);
 
-  const [custs, emps, tot] = await Promise.all([customerNames(), employeeNames(), totals()]);
-  return ((data ?? []) as unknown as DbSale[]).map((r) => toRow(r, actor, custs, emps, tot));
+  const [custs, emps, tot, bal] = await Promise.all([customerNames(), employeeNames(), totals(), balances()]);
+  return ((data ?? []) as unknown as DbSale[]).map((r) => toRow(r, actor, custs, emps, tot, bal));
 }
 
 /** The number the New Sale form shows (locked). The real number is picked again when the sale is saved. */

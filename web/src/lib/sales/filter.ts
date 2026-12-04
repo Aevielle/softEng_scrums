@@ -14,6 +14,10 @@ export type SaleRow = {
   empname: string;
   /** Worked out from the lines by v_sales_totals (0 for a deleted sale). Never typed, never sent by the browser. */
   total: number;
+  /** Sum of the ACTIVE payments, from v_sale_payment_balances (S4-DBA-02). 0 for a deleted sale. */
+  paid: number;
+  /** total - paid, worked out by the same view. 0 when the sale is fully paid or deleted. */
+  balance: number;
   /** Only present for Admin / Superadmin. A User never receives these two fields. */
   status?: 'Active' | 'Inactive';
   stamp?: string | null;
@@ -54,6 +58,10 @@ export function filterSales(rows: SaleRow[], opts: { q?: string; status?: Status
       r.empname,
       r.total.toFixed(2),
       formatTotal(r.total),
+      r.paid.toFixed(2),
+      formatTotal(r.paid),
+      r.balance.toFixed(2),
+      formatTotal(r.balance),
     ].some((v) => v.toLowerCase().includes(q));
   });
 }
