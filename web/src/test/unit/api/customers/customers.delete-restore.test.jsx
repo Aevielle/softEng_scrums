@@ -66,7 +66,9 @@ describe('Customer Delete Service (deleteCustomer)', () => {
       // activeSalesCount: 0 active sales
       .mockReturnValueOnce(chain({ count: 0, error: null }))
       // update soft delete
-      .mockReturnValueOnce(updateChain);
+      .mockReturnValueOnce(updateChain)
+      // v_customer_payment_balances: no active balance
+      .mockReturnValueOnce(chain({ data: [{ custno: 'C001', balance: 0 }], error: null }));
 
     const res = await deleteCustomer(admin, 'C001');
 
@@ -121,7 +123,9 @@ describe('Customer Restore Service (restoreCustomer)', () => {
       // loadCustomer: customer is currently deleted
       .mockReturnValueOnce(chain({ data: { custno: 'C001', is_deleted: true }, error: null }))
       // update restore
-      .mockReturnValueOnce(updateChain);
+      .mockReturnValueOnce(updateChain)
+      // v_customer_payment_balances: no active balance
+      .mockReturnValueOnce(chain({ data: [{ custno: 'C001', balance: 0 }], error: null }));
 
     const res = await restoreCustomer(admin, 'C001');
 

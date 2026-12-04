@@ -2,9 +2,9 @@
 const { filterCustomers, countByStatus } = require('@/lib/customers/filter');
 
 const rows = [
-  { custno: 'C001', custname: 'Acme', address: 'Manila', payterm: 'COD', status: 'Active' },
-  { custno: 'C002', custname: 'Acme Two', address: null, payterm: null, status: 'Inactive' },
-  { custno: 'C003', custname: 'Zeta', address: 'Cebu', payterm: '30D', status: 'Active' },
+  { custno: 'C001', custname: 'Acme', address: 'Manila', payterm: 'COD', balance: 50, status: 'Active' },
+  { custno: 'C002', custname: 'Acme Two', address: null, payterm: null, balance: 0, status: 'Inactive' },
+  { custno: 'C003', custname: 'Zeta', address: 'Cebu', payterm: '30D', balance: 125.5, status: 'Active' },
 ];
 const ids = (r) => r.map((x) => x.custno);
 
@@ -15,6 +15,10 @@ it('ignores case and trims (CUS-30, CUS-32)', () => {
 
 it.each([['C003'], ['Zeta'], ['Cebu'], ['30D']])('matches field value %s (CUS-31)', (q) => {
   expect(ids(filterCustomers(rows, { q }))).toEqual(['C003']);
+});
+
+it('searches customer balances in decimal form', () => {
+  expect(ids(filterCustomers(rows, { q: '125.50' }))).toEqual(['C003']);
 });
 
 it('blank search returns all rows (CUS-32)', () => {
