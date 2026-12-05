@@ -26,6 +26,7 @@ export default async function SalesPage() {
   const perm = {
     add: rights.has(SALES_RIGHTS.add),
     edit: rights.has(SALES_RIGHTS.edit),
+    del: rights.has(SALES_RIGHTS.del), // the Delete button (Restore is Admin only)
     details: rights.has(SALES_RIGHTS.details), // the Details button
   };
   // What the Sale Details dialog may offer. Hiding is only a courtesy: every line route checks the same rights again.

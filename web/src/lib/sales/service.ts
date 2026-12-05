@@ -256,3 +256,121 @@ export async function updateSale(actor: CurrentUser, transno: string, input: unk
   if (!data?.length) throw new ServiceError(409, 'DELETED', 'This sale is deleted. Restore it before editing.', 'Cannot edit');
   return { sale: await oneRow(actor, data[0] as DbSale) };
 }
+
+// ---------------------------------------------------------------------------
+// Delete / Restore (S4-DEV-07). Soft delete only: the row stays, is_deleted flips and the Stamp says who and when.
+// Geliz's rules (S4-DBA-05): a hard DELETE is blocked by trg_block_hard_delete(), and a soft delete is blocked by
+// trg_check_children() while the sale still has ACTIVE lines or ACTIVE payments. The app checks the same thing first,
+// so the person gets a clear message, and still handles the trigger's refusal in case something changed in between.
+// ---------------------------------------------------------------------------
+
+const DB_BLOCKED = 'P0001'; // raise_exception from the trigger
+
+async function loadSale(actor: Actor, transno: string): Promise<DbSale> {
+  const { data, error } = await supabaseAdmin.from('sales').select(SELECT).eq('transno', transno).maybeSingle();
+  if (error) throw asError(error);
+  // A User never sees deleted sales, so for a User a deleted sale is simply "not found".
+  if (!data || (actor.role === 'user' && data.is_deleted)) {
+    throw new ServiceError(404, 'NOT_FOUND', 'That sale no longer exists. Refresh the page.', 'Not found');
+  }
+  return data as DbSale;
+}
+
+/** Active lines and active payments of one sale. If a lookup fails we throw, so a failed check can never become a delete. */
+async function activeChildren(transno: string): Promise<{ lines: number; payments: number }> {
+  const [l, p] = await Promise.all([
+    supabaseAdmin.from('salesdetail').select('prodcode', { count: 'exact', head: true }).eq('transno', transno).eq('is_deleted', false),
+    supabaseAdmin.from('payment').select('orno', { count: 'exact', head: true }).eq('transno', transno).eq('is_deleted', false),
+  ]);
+  if (l.error) throw asError(l.error);
+  if (p.error) throw asError(p.error);
+  return { lines: l.count ?? 0, payments: p.count ?? 0 };
+}
+
+function hasChildren(transno: string, c: { lines: number; payments: number }) {
+  const plural = (n: number, w: string) => `${n} active ${w}${n === 1 ? '' : 's'}`;
+  if (c.payments > 0) {
+    return new ServiceError(
+      409,
+      'HAS_PAYMENTS',
+      `Cannot delete ${transno}: it has ${plural(c.payments, 'payment')}. A sale that has payments cannot be deleted.`,
+      'Cannot delete'
+    );
+  }
+  return new ServiceError(
+    409,
+    'HAS_LINES',
+    `Cannot delete ${transno}: it still has ${plural(c.lines, 'line')}. Delete its lines in Sale Details first.`,
+    'Cannot delete'
+  );
+}
+
+const alreadyDeleted = (transno: string) => new ServiceError(409, 'DELETED', `Sale ${transno} is already deleted.`, 'Already deleted');
+
+export async function deleteSale(actor: CurrentUser, transno: string) {
+  await requireRight(actor, SALES_RIGHTS.del);
+
+  const cur = await loadSale(actor, transno);
+  if (cur.is_deleted) throw alreadyDeleted(transno);
+
+  const kids = await activeChildren(transno);
+  if (kids.lines > 0 || kids.payments > 0) throw hasChildren(transno, kids);
+
+  // "Not deleted" is part of the UPDATE itself, so two people deleting at once cannot overwrite each other's Stamp.
+  const { data, error } = await supabaseAdmin
+    .from('sales')
+    .update({ stamp: makeStamp('DELETED', actor.email), is_deleted: true })
+    .eq('transno', transno)
+    .eq('is_deleted', false)
+    .select(SELECT);
+  if (error) {
+    // A line or payment was added after the check above: trg_check_children() refused. Give the same clear message.
+    if (error.code === DB_BLOCKED) {
+      const now = await activeChildren(transno);
+      if (now.lines > 0 || now.payments > 0) throw hasChildren(transno, now);
+      throw new ServiceError(409, 'BLOCKED', error.message || 'The database refused this delete.', 'Cannot delete');
+    }
+    throw asError(error);
+  }
+  if (!data?.length) throw alreadyDeleted(transno);
+  return { sale: await oneRow(actor, data[0] as DbSale) };
+}
+
+/** Restore: Admin and Superadmin only (a User is refused whatever rights they hold). */
+export async function restoreSale(actor: CurrentUser, transno: string) {
+  if (actor.role === 'user') {
+    throw new ServiceError(403, 'FORBIDDEN', 'Only an Admin or Superadmin can restore a sale.', 'Not allowed');
+  }
+
+  const cur = await loadSale(actor, transno);
+  if (!cur.is_deleted) throw new ServiceError(409, 'ACTIVE', `Sale ${transno} is already active.`, 'Already active');
+
+  // A customer or salesperson cannot be deleted while they have active sales, so an active sale must never point at a
+  // deleted one. If either was deleted after this sale, restore them first.
+  const [c, e] = await Promise.all([
+    supabaseAdmin.from('customer').select('custno, is_deleted').eq('custno', cur.custno).maybeSingle(),
+    supabaseAdmin.from('employee').select('empno, is_deleted').eq('empno', cur.empno).maybeSingle(),
+  ]);
+  if (c.error) throw asError(c.error);
+  if (e.error) throw asError(e.error);
+  if (!c.data || c.data.is_deleted) {
+    throw new ServiceError(409, 'CUSTOMER_INACTIVE', `Cannot restore ${transno}: customer ${cur.custno} is Inactive. Restore the customer first.`, 'Cannot restore');
+  }
+  if (!e.data || e.data.is_deleted) {
+    throw new ServiceError(409, 'EMPLOYEE_INACTIVE', `Cannot restore ${transno}: employee ${cur.empno} is Inactive. Restore the employee first.`, 'Cannot restore');
+  }
+
+  // Same shape as everywhere else: the Stamp after a restore reads EDITED <who> <when>.
+  const { data, error } = await supabaseAdmin
+    .from('sales')
+    .update({ stamp: makeStamp('EDITED', actor.email), is_deleted: false })
+    .eq('transno', transno)
+    .eq('is_deleted', true)
+    .select(SELECT);
+  if (error) {
+    if (error.code === DB_BLOCKED) throw new ServiceError(409, 'BLOCKED', error.message || 'The database refused this restore.', 'Cannot restore');
+    throw asError(error);
+  }
+  if (!data?.length) throw new ServiceError(409, 'ACTIVE', `Sale ${transno} is already active.`, 'Already active');
+  return { sale: await oneRow(actor, data[0] as DbSale) };
+}

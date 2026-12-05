@@ -6,6 +6,7 @@ import { nextTransNo } from '@/lib/sales/form';
 import SaleForm from './SaleForm';
 import SaleDetailsDialog from './SaleDetailsDialog';
 import PaymentsDialog from './PaymentsDialog';
+import DeleteSaleDialog from './DeleteSaleDialog';
 import styles from './sales.module.css';
 
 const TABS = ['Active', 'Inactive', 'All'];
@@ -16,6 +17,8 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
   const [form, setForm] = useState(null); // { mode: 'add' } | { mode: 'edit', row }
   const [details, setDetails] = useState(''); // transno whose Sale Details dialog is open
   const [payments, setPayments] = useState(''); // transno whose Payments dialog is open
+  const [confirmDel, setConfirmDel] = useState(null); // the sale waiting for "Delete sale?" confirmation
+  const [restoring, setRestoring] = useState(''); // transno of the restore in flight
   const [next, setNext] = useState(nextNo); // the locked number the New Sale form shows
   const [toast, setToast] = useState(null); // { title, message, err }
   const [tab, setTab] = useState('All'); // Figure 23 opens on All; only Admins can change it
@@ -34,6 +37,41 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
   function upsert(row) {
     setAll((l) => [...l.filter((x) => x.transno !== row.transno), row].sort(byNo));
     setNext(nextTransNo([row.transno, next]));
+  }
+
+  // Delete / Restore change a row that is already in the list, so the locked New Sale number is left alone.
+  const replace = (row) => setAll((l) => l.map((x) => (x.transno === row.transno ? row : x)).sort(byNo));
+
+  // Delete: Admins keep the row (now Inactive, shaded, totals 0.00). A User's list drops it, since Users never see Inactive rows.
+  function handleDeleted(row) {
+    if (isAdmin) replace(row);
+    else setAll((l) => l.filter((x) => x.transno !== row.transno));
+    setConfirmDel(null);
+    notify('Deleted', `Sale ${row.transno} moved to Inactive.${isAdmin ? ' You can restore it.' : ' An Admin can restore it.'}`);
+  }
+
+  // Restore (Admin / Superadmin): the same sale comes back Active, with its total, paid and balance worked out again.
+  async function restore(row) {
+    if (restoring) return;
+    setRestoring(row.transno);
+    try {
+      const res = await fetch(`/api/sales/${encodeURIComponent(row.transno)}/restore`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(data.title || 'Could not restore', data.message || 'Please try again.', true);
+        return;
+      }
+      replace(data.sale);
+      notify('Restored', `Sale ${data.sale.transno} is active again.`);
+    } catch {
+      notify('No connection', 'Check your network and try again.', true);
+    } finally {
+      setRestoring('');
+    }
   }
 
   // The Sale Details dialog changed a line: the list shows the new total at once (it is worked out on the server).
@@ -55,7 +93,8 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
     [all, q, tab, isAdmin]
   );
 
-  // Everyone with the Sales module can open Payments (Rilaneh's mockup), so the Actions column is always there.
+  // Everyone with the Sales module can open Payments (Rilaneh's mockup), so the Actions column is always there
+  // (Delete and Restore sit in it too, each only when the person holds the right).
   const showActions = true;
   const cols = 7 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
 
@@ -166,6 +205,17 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
                           Edit
                         </button>
                       )}
+                      {/* Delete needs the "Delete Sale" right; Restore is for Admins only (they hold every right). The server checks both again. */}
+                      {!deleted && perm.del && (
+                        <button type="button" className={`${styles.btn} ${styles.sm} ${styles.danger}`} onClick={() => setConfirmDel(r)}>
+                          Delete
+                        </button>
+                      )}
+                      {deleted && isAdmin && perm.del && (
+                        <button type="button" className={`${styles.btn} ${styles.sm}`} onClick={() => restore(r)} disabled={restoring === r.transno}>
+                          {restoring === r.transno ? 'Restoring...' : 'Restore'}
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -217,6 +267,10 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
           onSummary={setPaid}
           notify={notify}
         />
+      )}
+
+      {confirmDel && (
+        <DeleteSaleDialog row={confirmDel} isAdmin={isAdmin} onClose={() => setConfirmDel(null)} onDeleted={handleDeleted} />
       )}
 
       {toast && (
