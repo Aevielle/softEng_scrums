@@ -1,5 +1,8 @@
 -- S4-DBA-02 (#160) — Payment Balance Views (Per Sale & Per Customer)
 
+ALTER TABLE public.payment
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
 -- 1. View: Sale total, total payments, and remaining balance per active sale
 CREATE OR REPLACE VIEW public.v_sale_payment_balances AS
 WITH active_payments AS (

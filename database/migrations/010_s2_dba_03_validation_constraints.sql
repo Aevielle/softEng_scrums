@@ -8,6 +8,9 @@ DROP VIEW IF EXISTS public.v_active_products;
 
 -- 1. Payment terms validation on public.customer
 ALTER TABLE public.customer
+    DROP CONSTRAINT IF EXISTS pay_ck;
+
+ALTER TABLE public.customer
     ALTER COLUMN payterm TYPE VARCHAR(20);
 
 UPDATE public.customer
@@ -25,13 +28,17 @@ WHERE payterm IS NULL
    OR payterm NOT IN ('Net 15', 'Net 30', 'Net 45', 'COD', 'Prepaid');
 
 ALTER TABLE public.customer
-    DROP CONSTRAINT IF EXISTS pay_ck;
-
-ALTER TABLE public.customer
     ADD CONSTRAINT pay_ck
     CHECK (payterm IN ('Net 15', 'Net 30', 'Net 45', 'COD', 'Prepaid'));
 
+ALTER TABLE public.customer
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL,
+    ADD COLUMN IF NOT EXISTS stamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+
 -- 2. Product unit validation on public.product
+ALTER TABLE public.product
+    DROP CONSTRAINT IF EXISTS unit_ck;
+
 ALTER TABLE public.product
     ALTER COLUMN unit TYPE VARCHAR(20);
 
@@ -49,11 +56,12 @@ WHERE unit IS NULL
    OR unit NOT IN ('pcs', 'can', 'pair', 'meter');
 
 ALTER TABLE public.product
-    DROP CONSTRAINT IF EXISTS unit_ck;
-
-ALTER TABLE public.product
     ADD CONSTRAINT unit_ck
     CHECK (unit IN ('pcs', 'can', 'pair', 'meter'));
+
+ALTER TABLE public.product
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL,
+    ADD COLUMN IF NOT EXISTS stamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
 
 -- 3. Product status defaults to 'Active'
 ALTER TABLE public.product

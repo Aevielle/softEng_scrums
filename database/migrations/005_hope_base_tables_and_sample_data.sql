@@ -1,6 +1,17 @@
 -- Migration: S1-DBA-02 (#33) - HOPE Base Tables and Sample Data
 -- Note: Audit tables, triggers, and soft-delete features are intentionally left out for S1-DBA-06.
 
+DROP TABLE IF EXISTS public.pricehist CASCADE;
+DROP TABLE IF EXISTS public.payment CASCADE;
+DROP TABLE IF EXISTS public.salesdetail CASCADE;
+DROP TABLE IF EXISTS public.sales CASCADE;
+DROP TABLE IF EXISTS public.product CASCADE;
+DROP TABLE IF EXISTS public.customer CASCADE;
+DROP TABLE IF EXISTS public.jobhistory CASCADE;
+DROP TABLE IF EXISTS public.job CASCADE;
+DROP TABLE IF EXISTS public.department CASCADE;
+DROP TABLE IF EXISTS public.employee CASCADE;
+
 -- 1. EMPLOYEE
 CREATE TABLE IF NOT EXISTS public.employee (
     empno VARCHAR(5) NOT NULL PRIMARY KEY, 

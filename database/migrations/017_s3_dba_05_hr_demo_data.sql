@@ -1,5 +1,17 @@
 -- S3-DBA-05 (#133): Add idempotent synthetic HR demo data
 
+ALTER TABLE public.department
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
+ALTER TABLE public.job
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
+ALTER TABLE public.employee
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
+ALTER TABLE public.jobhistory
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
 -- 1. Demo Departments (1 soft-deleted row: D04)
 INSERT INTO public.department (deptcode, deptname, is_deleted)
 VALUES
