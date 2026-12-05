@@ -49,7 +49,7 @@ export default async function ReportsPage() {
           email={user.email}
         />
         <ReportsClient
-          tabs={tabs.map(({ key, label }) => ({ key, label }))}
+          tabs={tabs.map(({ key, label, ranked }) => ({ key, label, ranked: !!ranked }))}
           initial={initial}
           initialError={initialError}
         />
