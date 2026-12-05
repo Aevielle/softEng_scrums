@@ -109,3 +109,16 @@ h1 {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+/* S4-DEV-04: printing / "Save as PDF" on the Reports page prints only the report (the page marks it with data-report-print).
+   The sidebar, top bar, footer and background glow are hidden and the page frame is put on plain white paper. */
+@media print {
+  html:has([data-report-print]),
+  html:has([data-report-print]) body { background: #fff !important; }
+  html:has([data-report-print]) aside,
+  html:has([data-report-print]) header,
+  html:has([data-report-print]) footer,
+  html:has([data-report-print]) body div[aria-hidden="true"] { display: none !important; }
+  html:has([data-report-print]) div:has(> main) { display: block !important; min-height: 0 !important; background: #fff !important; }
+  html:has([data-report-print]) main { padding: 0 !important; }
+}

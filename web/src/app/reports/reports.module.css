@@ -1,0 +1,97 @@
+/* Colours come from the .shell variables defined in ../dashboard/dashboard.module.css.
+   Same look as hr.module.css, so the report tables match the list pages (Figures 28 to 33). */
+
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin-bottom: 18px; border-radius: 10px; background: var(--hi); }
+.tabs button { padding: 6px 14px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
+.tabs button:hover { color: var(--text); }
+.tabs .on { background: rgba(79, 111, 232, .22); color: #A9BBFF; }
+.tabs button:focus-visible, .btn:focus-visible, .filters select:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+
+.bar { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.heading { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.note { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.actions { display: flex; align-items: center; gap: 10px; }
+
+.btn {
+  padding: 9px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform .2s, border-color .2s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--ac); }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+.sm { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+.pri { border-color: transparent; background: linear-gradient(100deg, #2350c8, #3563dc); color: #fff; }
+.pri:hover:not(:disabled) { filter: brightness(1.12); }
+
+/* Employee Job History: who to show */
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.filters label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.filters select {
+  min-width: 240px; max-width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--text); font: inherit; font-size: 13.5px;
+}
+.filters select:disabled { opacity: .6; cursor: wait; }
+
+.hint { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+.error { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 18px; border: 1px solid var(--er); border-radius: 14px; background: color-mix(in srgb, var(--er) 10%, transparent); color: var(--text); font-size: 13.5px; }
+
+/* table: light mode uses the normal panel colours; dark mode uses the sidebar gradient */
+.tw { overflow-x: auto; border: 1px solid var(--table-line, var(--panel-line)); border-radius: 22px; background: var(--table-bg, var(--panel)); }
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .tw {
+    --table-bg: linear-gradient(180deg, #16278a 0%, #0a1450 55%, #060d38 100%);
+    --table-line: rgba(130, 160, 255, .18);
+    background-attachment: fixed;
+  }
+}
+:global(:root[data-theme="dark"]) .tw {
+  --table-bg: linear-gradient(180deg, #16278a 0%, #0a1450 55%, #060d38 100%);
+  --table-line: rgba(130, 160, 255, .18);
+  background-attachment: fixed;
+}
+/* min-width: on a narrow screen the table scrolls sideways instead of squeezing columns */
+.tw table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13.5px; }
+.tw th { padding: 12px 16px; text-align: left; font-size: 12px; color: var(--muted); white-space: nowrap; vertical-align: middle; text-transform: uppercase; letter-spacing: .04em; }
+.tw td { padding: 14px 16px; overflow-wrap: break-word; word-break: normal; vertical-align: middle; }
+.tw th:first-child, .tw td:first-child { padding-left: 20px; }
+.tw th:last-child, .tw td:last-child { padding-right: 20px; }
+.tw td.date { white-space: nowrap; } /* 2020-03-01 must never break at the hyphens */
+.tw th.num, .tw td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tw thead tr { border-bottom: 1px solid var(--table-line, var(--panel-line)); }
+.tw tbody tr { border-bottom: 1px solid var(--table-line, var(--panel-line)); transition: background .2s; }
+.tw tbody tr:last-child { border-bottom: 0; }
+.tw tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tw tbody tr:hover { background: var(--hover); }
+
+.empty { padding: 28px 20px; text-align: center; color: var(--muted); }
+.count { margin: 10px 4px 0; font-size: 12px; color: var(--muted); }
+
+.pill { display: inline-block; white-space: nowrap; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); font-size: 12px; font-weight: 700; }
+.sep { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+
+/* the heading block for paper: hidden on screen */
+.printHead { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .btn, .tabs button { transition: none; } }
+@media (max-width: 700px) {
+  .bar { flex-direction: column; }
+  .filters select { width: 100%; }
+}
+
+/* Print / Save as PDF (S4-DEV-04). The sidebar, top bar and footer are hidden by the rule in globals.css; here the
+   report itself is put on white paper with black text, whatever theme is on screen. */
+@media print {
+  .tabs, .actions, .filters, .hint, .count { display: none !important; }
+  .bar { margin: 0 0 8px; }
+  .heading { font-size: 16px; color: #000; }
+  .note { color: #333; }
+  .printHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid #000; color: #000; font-size: 12px; }
+  .printHead b { font-size: 15px; }
+  .printHead small { margin-left: auto; color: #333; font-size: 11px; }
+  .tw { overflow: visible; border: 1px solid #999; border-radius: 0; background: #fff !important; color: #000; }
+  .tw table { min-width: 0; font-size: 11.5px; color: #000; }
+  .tw th { color: #000; padding: 6px 8px; border-bottom: 1px solid #000; }
+  .tw td { padding: 6px 8px; color: #000; }
+  .tw tbody tr, .tw thead tr { border-bottom: 1px solid #ccc; background: #fff !important; break-inside: avoid; }
+  .tw thead { display: table-header-group; } /* the column names repeat on every page */
+  .pill { background: none !important; color: #000 !important; padding: 0; font-weight: 600; }
+}
