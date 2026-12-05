@@ -2,7 +2,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getSession } from '@/lib/auth/session';
 import { DEFAULT_USER_MODULE_IDS, MODULE_ID_TO_KEY } from '@/lib/auth/rights-layout';
 
-export type ModuleKey = 'customers' | 'products' | 'hr' | 'sales' | 'reports' | 'users' | 'settings';
+export type ModuleKey = 'customers' | 'products' | 'hr' | 'sales' | 'reports' | 'users' | 'settings' | 'audit';
 export type Role = 'superadmin' | 'admin' | 'user';
 
 export type ModuleDef = {
@@ -21,7 +21,12 @@ export const MODULES: ModuleDef[] = [
   { key: 'reports',   label: 'Reports',          action: 'View Reports',    href: '/reports',   section: 'modules' },
   { key: 'users',     label: 'User Management',  action: 'Manage Users',    href: '/users',     section: 'admin' },
   { key: 'settings',  label: 'System Settings',  action: 'System Settings', href: '/settings',  section: 'admin' },
+  // S4-DEV-08: Superadmin only (see SUPERADMIN_ONLY below)
+  { key: 'audit',     label: 'Audit Log Viewer', action: 'Audit Log',       href: '/audit-log', section: 'admin' },
 ];
+
+/** Modules only the Superadmin may open. An Admin never gets them, whatever is stored for the account. */
+export const SUPERADMIN_ONLY: ModuleKey[] = ['settings', 'audit'];
 
 export const ROLE_LABEL: Record<Role, string> = {
   superadmin: 'Superadmin',
@@ -38,7 +43,7 @@ export function normalizeRole(value?: string | null): Role {
 export function accessFor(role: Role, granted: ModuleKey[]): Set<ModuleKey> {
   if (role === 'superadmin') return new Set(MODULES.map((m) => m.key));
   if (role === 'admin') {
-    return new Set(MODULES.filter((m) => m.key !== 'settings').map((m) => m.key));
+    return new Set(MODULES.filter((m) => !SUPERADMIN_ONLY.includes(m.key)).map((m) => m.key));
   }
   // A plain User can only ever hold business modules, never the admin ones
   return new Set(

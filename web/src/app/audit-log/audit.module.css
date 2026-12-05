@@ -1,0 +1,70 @@
+/* Colours come from the .shell variables in ../dashboard/dashboard.module.css. Same look as the Reports tables. */
+
+.filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 16px; }
+.fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fld.grow { flex: 1 1 220px; }
+.fld label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.fld select, .fld input {
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text);
+  font: inherit; font-size: 13.5px; color-scheme: light dark; max-width: 100%;
+}
+.fld select { min-width: 150px; }
+.fld.grow input { width: 100%; }
+.fld select:focus-visible, .fld input:focus-visible, .btn:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.fld input[aria-invalid="true"] { border-color: var(--er); }
+
+.btn {
+  padding: 9px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform .2s, border-color .2s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--ac); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.sm { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+
+.problem { margin: -4px 0 14px; font-size: 13px; color: var(--er); }
+.error { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 18px; border: 1px solid var(--er); border-radius: 14px; background: color-mix(in srgb, var(--er) 10%, transparent); color: var(--text); font-size: 13.5px; }
+
+.tw { overflow-x: auto; border: 1px solid var(--table-line, var(--panel-line)); border-radius: 22px; background: var(--table-bg, var(--panel)); }
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .tw {
+    --table-bg: linear-gradient(180deg, #16278a 0%, #0a1450 55%, #060d38 100%);
+    --table-line: rgba(130, 160, 255, .18);
+    background-attachment: fixed;
+  }
+}
+:global(:root[data-theme="dark"]) .tw {
+  --table-bg: linear-gradient(180deg, #16278a 0%, #0a1450 55%, #060d38 100%);
+  --table-line: rgba(130, 160, 255, .18);
+  background-attachment: fixed;
+}
+/* min-width: on a narrow screen the table scrolls sideways instead of squeezing columns */
+.tw table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13.5px; }
+.tw th { padding: 12px 16px; text-align: left; font-size: 12px; color: var(--muted); white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; }
+.tw td { padding: 13px 16px; vertical-align: top; overflow-wrap: break-word; }
+.tw th:first-child, .tw td:first-child { padding-left: 20px; }
+.tw th:last-child, .tw td:last-child { padding-right: 20px; }
+.tw thead tr { border-bottom: 1px solid var(--table-line, var(--panel-line)); }
+.tw tbody tr { border-bottom: 1px solid var(--table-line, var(--panel-line)); transition: background .2s; }
+.tw tbody tr:last-child { border-bottom: 0; }
+.tw tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tw tbody tr:hover { background: var(--hover); }
+.date { white-space: nowrap; font-variant-numeric: tabular-nums; } /* 2026-10-08 14:22 must never break */
+.rec { font-weight: 700; white-space: nowrap; }
+.role { color: var(--muted); }
+.det { min-width: 280px; }
+
+/* Action chip: colour is never the only clue, the word is always there */
+.act { display: inline-block; padding: 2px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
+.aADD { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.aEDIT { color: var(--ac); border-color: color-mix(in srgb, var(--ac) 45%, transparent); background: color-mix(in srgb, var(--ac) 12%, transparent); }
+.aDELETE { color: var(--er); border-color: color-mix(in srgb, var(--er) 45%, transparent); background: color-mix(in srgb, var(--er) 12%, transparent); }
+.aRESTORE { color: var(--muted); }
+
+.empty { padding: 28px 20px; text-align: center; color: var(--muted); }
+.pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin: 12px 4px 0; font-size: 12.5px; color: var(--muted); }
+.pbtns { display: inline-flex; align-items: center; gap: 10px; }
+
+@media (prefers-reduced-motion: reduce) { .btn, .tw tbody tr { transition: none; } }
+@media (max-width: 700px) {
+  .fld, .fld select, .fld input { width: 100%; }
+}

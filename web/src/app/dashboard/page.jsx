@@ -31,6 +31,7 @@ const SUB = {
   sales: '3 open orders',
   users: '5 accounts',
   settings: 'Company and access',
+  audit: 'Who did what, and when',
 };
 
 const fmt = (n) => n.toLocaleString('en-US');
