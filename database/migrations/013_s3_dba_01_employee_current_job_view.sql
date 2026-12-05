@@ -1,5 +1,25 @@
 -- S3-DBA-01 (#129): View for each employee's current job, department, and salary
 
+ALTER TABLE public.jobhistory
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
+CREATE OR REPLACE VIEW public.employee_active AS
+SELECT *
+FROM public.employee;
+
+CREATE OR REPLACE VIEW public.jobhistory_active AS
+SELECT *
+FROM public.jobhistory
+WHERE COALESCE(is_deleted, false) = false;
+
+CREATE OR REPLACE VIEW public.job_active AS
+SELECT *
+FROM public.job;
+
+CREATE OR REPLACE VIEW public.department_active AS
+SELECT *
+FROM public.department;
+
 CREATE OR REPLACE VIEW public.v_employee_current_job AS
 SELECT DISTINCT ON (e.empno)
     e.empno,

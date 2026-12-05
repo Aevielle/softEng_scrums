@@ -2,6 +2,9 @@
 
 BEGIN;
 
+ALTER TABLE public.pricehist
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
 -- 1. Customers (C-001 to C-005, with C-005 soft-deleted / Inactive)
 INSERT INTO public.customer (custno, custname, address, payterm, is_deleted)
 VALUES

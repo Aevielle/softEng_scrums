@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS public.app_user (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE public.app_user
+    ADD COLUMN IF NOT EXISTS account_status VARCHAR(20) NOT NULL DEFAULT 'pending'
+    CHECK (account_status IN ('pending', 'active', 'rejected'));
+
 CREATE TABLE IF NOT EXISTS public.module (
     module_id SERIAL PRIMARY KEY,
     module_name VARCHAR(100) NOT NULL UNIQUE,
@@ -110,6 +114,9 @@ CREATE TABLE IF NOT EXISTS public.user_permission (
     granted_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, right_id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_user_permission_user_right
+    ON public.user_permission (user_id, right_id);
 
 INSERT INTO public.app_user (first_name, last_name, email, password_hash, role_id, account_status)
 SELECT u.first_name, u.last_name, u.email, u.password_hash, r.role_id AS role_id, 'active' AS account_status

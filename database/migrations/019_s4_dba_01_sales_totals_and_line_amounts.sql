@@ -1,5 +1,11 @@
 -- S4-DBA-01 (#159) — Sales Line Amounts and Sales Totals
 
+ALTER TABLE public.sales
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
+ALTER TABLE public.salesdetail
+    ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE NOT NULL;
+
 -- 1. View: One row per active sale line with quantity, historical unit price, and line amount
 CREATE OR REPLACE VIEW public.v_sales_line_amounts AS
 SELECT
