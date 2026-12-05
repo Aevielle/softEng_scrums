@@ -6,8 +6,10 @@ import { formatSalary } from '@/lib/jobhistory/filter';
 import { JOBHISTORY_RIGHTS } from '@/lib/jobhistory/rights';
 import { today } from '@/lib/products/common';
 import { formatPrice } from '@/lib/products/filter';
+import { formatTotal } from '@/lib/sales/filter';
 import { currentPrices } from '@/lib/products/prices-service';
 import { ServiceError } from '@/lib/users/service';
+import { checkRange, type RangeValue } from './range';
 import {
   findReport,
   REPORTS,
@@ -18,7 +20,7 @@ import {
   type ReportRow,
 } from './rights';
 
-// S4-DEV-04: the four reports of part 1. Each one repeats the matching query of Geliz's S4-DBA-03
+// S4-DEV-04 (part 1) and S4-DEV-05 (part 2): the seven reports. Each one repeats the matching query of Geliz's S4-DBA-03
 // (see "Database Setup Instructions"), so the rows are the same ones the SQL returns:
 //   - soft-deleted rows are left out: COALESCE(is_deleted, false) = false  ->  NOT_DELETED below
 //   - same ORDER BY as the SQL (product code, employee number, employee then newest effective date first)
@@ -235,10 +237,161 @@ async function jobHistory(actor: CurrentUser, empnoParam: string | null) {
 }
 
 // ---------------------------------------------------------------------------
+// S4-DEV-05: Top Customers, Top Products, Top Sales (date range + Top N)
+// ---------------------------------------------------------------------------
+// All three read Geliz's views v_sales_totals and v_sales_line_amounts (S4-DBA-01), like the Sales screens do, so the
+// amounts here are the ones the Sales list shows and the three reports add up to the same figure for the same dates:
+//   Top Customers total = Top Products total = sum of the sales totals   (guide section 3.7, "Try it").
+// Money is added up in whole centavos, so a long list never drifts by a centavo.
+
+/** Smaller first; used to break ties by code, like the ORDER BY in the SQL. */
+const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+
+/** Sale totals in the date range. Deleted sales are left out (and the views already give them 0.00). */
+async function saleTotals(range: RangeValue) {
+  return fetchAll<{ transno: string; salesdate: string; custno: string; empno: string; total_amount: number | string | null }>((from, to) => {
+    let q = supabaseAdmin
+      .from('v_sales_totals')
+      .select('transno, salesdate, custno, empno, total_amount')
+      .or(NOT_DELETED);
+    if (range.from) q = q.gte('salesdate', range.from);
+    if (range.to) q = q.lte('salesdate', range.to);
+    return q.order('transno', { ascending: true }).range(from, to);
+  });
+}
+
+/** Top Customers: the customers who bought the most in the range (S4-DBA-03 query 5). Deleted customers are left out. */
+async function topCustomers(range: RangeValue) {
+  const [sales, customers] = await Promise.all([
+    saleTotals(range),
+    fetchAll<{ custno: string; custname: string | null }>((from, to) =>
+      supabaseAdmin.from('customer').select('custno, custname').or(NOT_DELETED).order('custno', { ascending: true }).range(from, to)
+    ),
+  ]);
+  const names = new Map(customers.map((c) => [c.custno, c.custname]));
+
+  const sum = new Map<string, number>();
+  for (const s of sales) {
+    if (!names.has(s.custno)) continue; // the SQL joins active customers only
+    sum.set(s.custno, (sum.get(s.custno) ?? 0) + cents(s.total_amount));
+  }
+  const ranked = [...sum.entries()].sort((a, b) => b[1] - a[1] || byCode(a[0], b[0])).slice(0, range.topn);
+
+  return {
+    columns: [
+      { key: 'rank', label: 'Rank' },
+      { key: 'custno', label: 'Cust No', kind: 'code' },
+      { key: 'custname', label: 'Customer Name' },
+      { key: 'total', label: 'Total Sales', kind: 'money' },
+    ] as ReportColumn[],
+    rows: ranked.map(([custno, c], i) => ({
+      rank: String(i + 1),
+      custno,
+      custname: dash(names.get(custno)),
+      total: formatTotal(c / 100),
+    })),
+  };
+}
+
+/** Quantity as shown on the Sales screens: whole numbers without decimals, otherwise two. */
+const formatQty = (hundredths: number) =>
+  new Intl.NumberFormat('en-US', { minimumFractionDigits: hundredths % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(hundredths / 100);
+
+/** Top Products: the products with the highest sales amount in the range (S4-DBA-03 query 6). Deleted products are left out. */
+async function topProducts(range: RangeValue) {
+  const [lines, products] = await Promise.all([
+    fetchAll<{ prodcode: string; quantity: number | string | null; line_amount: number | string | null }>((from, to) => {
+      let q = supabaseAdmin.from('v_sales_line_amounts').select('prodcode, quantity, line_amount, transno');
+      if (range.from) q = q.gte('salesdate', range.from);
+      if (range.to) q = q.lte('salesdate', range.to);
+      return q.order('transno', { ascending: true }).order('prodcode', { ascending: true }).range(from, to);
+    }),
+    fetchAll<{ prodcode: string; description: string | null }>((from, to) =>
+      supabaseAdmin.from('product').select('prodcode, description').or(NOT_DELETED).order('prodcode', { ascending: true }).range(from, to)
+    ),
+  ]);
+  const names = new Map(products.map((p) => [p.prodcode, p.description]));
+
+  const sum = new Map<string, { qty: number; amount: number }>();
+  for (const l of lines) {
+    if (!names.has(l.prodcode)) continue; // the SQL joins active products only
+    const t = sum.get(l.prodcode) ?? { qty: 0, amount: 0 };
+    t.qty += cents(l.quantity);
+    t.amount += cents(l.line_amount);
+    sum.set(l.prodcode, t);
+  }
+  const ranked = [...sum.entries()].sort((a, b) => b[1].amount - a[1].amount || byCode(a[0], b[0])).slice(0, range.topn);
+
+  return {
+    columns: [
+      { key: 'rank', label: 'Rank' },
+      { key: 'prodcode', label: 'Prod Code', kind: 'code' },
+      { key: 'description', label: 'Description' },
+      { key: 'qty', label: 'Qty Sold', kind: 'money' },
+      { key: 'amount', label: 'Sales Amount', kind: 'money' },
+    ] as ReportColumn[],
+    rows: ranked.map(([prodcode, t], i) => ({
+      rank: String(i + 1),
+      prodcode,
+      description: dash(names.get(prodcode)),
+      qty: formatQty(t.qty),
+      amount: formatTotal(t.amount / 100),
+    })),
+  };
+}
+
+/** Top Sales: the biggest single sales in the range (S4-DBA-03 query 7). The database does the ranking and the limit. */
+async function topSales(range: RangeValue) {
+  let q = supabaseAdmin
+    .from('v_sales_totals')
+    .select('transno, salesdate, custno, empno, total_amount')
+    .or(NOT_DELETED);
+  if (range.from) q = q.gte('salesdate', range.from);
+  if (range.to) q = q.lte('salesdate', range.to);
+  const top = await q.order('total_amount', { ascending: false }).order('transno', { ascending: true }).limit(range.topn);
+  if (top.error) throw asError(top.error);
+  const sales = (top.data ?? []) as unknown as { transno: string; salesdate: string; custno: string; empno: string; total_amount: number | string | null }[];
+
+  // Customer and employee names: only for the rows shown. A deleted customer / employee leaves the name blank (LEFT JOIN).
+  const custnos = [...new Set(sales.map((s) => s.custno))];
+  const empnos = [...new Set(sales.map((s) => s.empno))];
+  const [cust, emp] = await Promise.all([
+    custnos.length ? supabaseAdmin.from('customer').select('custno, custname').in('custno', custnos).or(NOT_DELETED) : { data: [], error: null },
+    empnos.length ? supabaseAdmin.from('employee').select('empno, firstname, lastname').in('empno', empnos).or(NOT_DELETED) : { data: [], error: null },
+  ]);
+  if (cust.error) throw asError(cust.error);
+  if (emp.error) throw asError(emp.error);
+  const custName = new Map((cust.data ?? []).map((c) => [String(c.custno), c.custname as string | null]));
+  const empName = new Map(
+    (emp.data ?? []).map((e) => [String(e.empno), [e.firstname, e.lastname].filter((x) => x && String(x).trim()).join(' ')])
+  );
+
+  return {
+    columns: [
+      { key: 'rank', label: 'Rank' },
+      { key: 'transno', label: 'Trans No', kind: 'code' },
+      { key: 'salesdate', label: 'Date', kind: 'date' },
+      { key: 'customer', label: 'Customer' },
+      { key: 'employee', label: 'Employee' },
+      { key: 'total', label: 'Total', kind: 'money' },
+    ] as ReportColumn[],
+    rows: sales.map((s, i) => ({
+      rank: String(i + 1),
+      transno: s.transno,
+      salesdate: dash(s.salesdate),
+      customer: dash(custName.get(s.custno)),
+      employee: dash(empName.get(s.empno)),
+      total: formatTotal(cents(s.total_amount) / 100),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Entry point used by the Reports page and GET /api/reports/[report]
 // ---------------------------------------------------------------------------
 
-export type ReportParams = { empno?: string | null };
+export type ReportParams = { empno?: string | null; from?: string | null; to?: string | null; topn?: string | null };
 
 export async function runReport(actor: CurrentUser, key: string, params: ReportParams = {}): Promise<ReportResult> {
   const def = findReport(key);
@@ -248,6 +401,16 @@ export async function runReport(actor: CurrentUser, key: string, params: ReportP
   await requireReportRight(actor, def);
 
   const base = { key: def.key as ReportKey, title: def.title, note: def.note };
+
+  // Ranking reports: the date range and Top N are checked here, on the server, whatever the browser already checked.
+  if (def.ranked) {
+    const check = checkRange(params);
+    if (!check.ok) throw new ServiceError(400, 'INVALID', check.message, 'Wrong Value', [check.field]);
+    const range = check.value;
+    const body = def.key === 'top-customers' ? await topCustomers(range) : def.key === 'top-products' ? await topProducts(range) : await topSales(range);
+    return { ...base, ...body, range };
+  }
+
   switch (def.key) {
     case 'product-master':
       return { ...base, ...(await productMaster()) };
@@ -257,5 +420,7 @@ export async function runReport(actor: CurrentUser, key: string, params: ReportP
       return { ...base, ...(await allEmployees()) };
     case 'job-history':
       return { ...base, ...(await jobHistory(actor, params.empno ?? null)) };
+    default:
+      throw new ServiceError(404, 'NOT_FOUND', 'That report does not exist.', 'Not found');
   }
 }
