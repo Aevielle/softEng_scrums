@@ -9,35 +9,40 @@ jest.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: { from: jest.fn() },
 }));
 
-const { authorizeApi } = require('@/lib/auth/guard');
-const { hasRight, rightsFor } = require('@/lib/auth/rights');
-const { supabaseAdmin } = require('@/lib/supabase/admin');
-const { DEPARTMENT_RIGHTS } = require('@/lib/departments/rights');
-const { JOB_RIGHTS } = require('@/lib/jobs/rights');
-const { EMPLOYEE_RIGHTS } = require('@/lib/employees/rights');
-const { JOBHISTORY_RIGHTS } = require('@/lib/jobhistory/rights');
-const {
+import { authorizeApi } from '@/lib/auth/guard';
+import { hasRight, rightsFor } from '@/lib/auth/rights';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { DEPARTMENT_RIGHTS } from '@/lib/departments/rights';
+import { JOB_RIGHTS } from '@/lib/jobs/rights';
+import { EMPLOYEE_RIGHTS } from '@/lib/employees/rights';
+import { JOBHISTORY_RIGHTS } from '@/lib/jobhistory/rights';
+import {
   authorizeDepartmentDelete,
   authorizeDepartmentRestore,
   authorizeDepartmentWrite,
-} = require('@/lib/departments/http');
-const {
+} from '@/lib/departments/http';
+import {
   authorizeJobDelete,
   authorizeJobRestore,
   authorizeJobWrite,
-} = require('@/lib/jobs/http');
-const {
+} from '@/lib/jobs/http';
+import {
   authorizeEmployeeDelete,
   authorizeEmployeeRestore,
   authorizeEmployeeWrite,
-} = require('@/lib/employees/http');
-const {
+} from '@/lib/employees/http';
+import {
   authorizeHistoryDelete,
   authorizeHistoryView,
   authorizeHistoryWrite,
-} = require('@/lib/jobhistory/http');
-const { canSeeSalary } = require('@/lib/jobhistory/access');
-const { listHistory } = require('@/lib/jobhistory/service');
+} from '@/lib/jobhistory/http';
+import { canSeeSalary } from '@/lib/jobhistory/access';
+import {
+  createHistory,
+  deleteHistory,
+  listHistory,
+  updateHistory,
+} from '@/lib/jobhistory/service';
 
 const request = () => new Request('http://localhost/api/hr', {
   method: 'POST',
@@ -148,6 +153,18 @@ describe('S3-TST-04 HR per-right server authorization', () => {
     expect(await canSeeSalary(actor)).toBe(true);
   });
 
+  it('refuses to add history without View Salary even when View and Add Job History are granted', async () => {
+    const actor = setupActor('user', [JOBHISTORY_RIGHTS.view, JOBHISTORY_RIGHTS.add]);
+
+    await expect(createHistory(actor, 'E-001', {
+      effdate: '2024-01-01',
+      jobcode: 'J001',
+      deptcode: 'D01',
+      salary: '45000',
+    })).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect(supabaseAdmin.from).not.toHaveBeenCalled();
+  });
+
   it('does not select or return salary when a User has view but not salary permission', async () => {
     const actor = setupActor('user', [JOBHISTORY_RIGHTS.view]);
     const employeeQuery = query({ data: { is_deleted: false }, error: null });
@@ -161,5 +178,17 @@ describe('S3-TST-04 HR per-right server authorization', () => {
 
     expect(historyQuery.select).toHaveBeenCalledWith('effdate, jobcode, deptcode');
     expect(rows[0]).not.toHaveProperty('salary');
+  });
+
+  it.each([
+    ['read', JOBHISTORY_RIGHTS.view, (user) => listHistory(user, 'E-001')],
+    ['add', JOBHISTORY_RIGHTS.add, (user) => createHistory(user, 'E-001', {})],
+    ['edit', JOBHISTORY_RIGHTS.edit, (user) => updateHistory(user, 'E-001', '2024-01-01', {})],
+    ['delete', JOBHISTORY_RIGHTS.delete, (user) => deleteHistory(user, 'E-001', '2024-01-01')],
+  ])('refuses job-history %s when the User lacks View Job History', async (_operation, actionRight, call) => {
+    const actor = setupActor('user', actionRight === JOBHISTORY_RIGHTS.view ? [] : [actionRight]);
+
+    await expect(call(actor)).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect(supabaseAdmin.from).not.toHaveBeenCalled();
   });
 });
