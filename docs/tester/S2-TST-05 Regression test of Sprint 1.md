@@ -1,8 +1,57 @@
-# S2-TST-05: Sprint 1 Regression Test
+# S2-TST-05: Sprint 1 and Sprint 2 Regression Test
 
 Related task: #109
 
-**Run date:** 2026-12-01
+## Regression refresh — 2026-12-06
+
+**Branch:** `test/s2-tst-05-regression-sprints-1-2`, based on latest `main` (`d180528`).
+**Environment:** Local placeholder Supabase URL and test-only session secret; no remote database was used.
+
+| Scope | Result |
+|---|---|
+| Sprint 1 mock/unit suites (authentication, session/guards, registration/password validation, rights) | **Pass** — included in the combined run |
+| Sprint 2 mock/unit suites (customers, products/prices, delete/restore, per-right server authorization) | **Pass** — included in the combined run |
+| Combined selected Sprint 1–2 unit run | **Pass** — 25 suites, 297 tests |
+| Database-backed login/dashboard and integration suites | **Not run** — no local Supabase/PostgreSQL test service is available |
+| Playwright E2E (login, User Management, role rights, customers) | **Not run in this branch** — these tests require seeded accounts and mutate test data/permissions |
+
+The focused run covered every test in these 25 suites: `auth/guard`, `auth/login.dberror`, `auth/logout`, `auth/oauth-decision`, `auth/permissions`, `auth/register`, `auth/reset-password`, `auth/rights-layout`, `auth/session`, `auth/set-password`, `api/auth.guard`, `api/rights-route`, `api/per-right-permissions`, all `api/customers` suites, all `api/products` suites, and `middleware/proxy`.
+
+The separate `auth/login.test.jsx` and `dashboard/dashboard.test.jsx` suites require Supabase data and were not counted as passing. All five `src/test/integration` suites and the browser E2E specs also remain unrun. There is no local database service on `127.0.0.1:54321`; the configured `.env.test` target is non-loopback. The E2E suites seed accounts, create/delete users and customers, and clear or change user rights, so they were not run against that remote target.
+
+**Command** (from `web/`; direct Jest invocation avoids the `pretest` account seeder):
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = 'unit-test-placeholder'
+$env:SUPABASE_ANON_KEY = 'unit-test-placeholder'
+$env:SESSION_SECRET = 'unit-test-session-secret-at-least-32'
+.\node_modules\.bin\jest.cmd --runInBand --silent `
+  src/test/unit/auth/guard.test.jsx `
+  src/test/unit/auth/login.dberror.test.jsx `
+  src/test/unit/auth/logout.test.jsx `
+  src/test/unit/auth/oauth-decision.test.jsx `
+  src/test/unit/auth/permissions.test.jsx `
+  src/test/unit/auth/register.test.jsx `
+  src/test/unit/auth/reset-password.test.jsx `
+  src/test/unit/auth/rights-layout.test.jsx `
+  src/test/unit/auth/session.test.jsx `
+  src/test/unit/auth/set-password.test.jsx `
+  src/test/unit/api/auth.guard.test.jsx `
+  src/test/unit/api/rights-route.test.jsx `
+  src/test/unit/api/per-right-permissions.test.jsx `
+  src/test/unit/api/customers `
+  src/test/unit/api/products `
+  src/test/unit/middleware/proxy.test.jsx
+```
+
+No product failures were found in the 25 passing suites. Existing Sprint 1 bug issues #268–#272 are closed. Before rebasing to the latest `main`, an exploratory full-unit probe with placeholder settings timed out in DB-dependent login/dashboard tests and lacked `SESSION_SECRET` for session/proxy tests; the latter passed in the focused run above. An unrelated Sprint 4 report currency-format test also failed in that probe and is outside this regression scope. The full probe is not counted as a Sprint 1–2 result, and its environment/setup failures were not filed as product bugs.
+
+## Previous Sprint 1 run — 2026-12-01
+
+The following sections document the prior Sprint 1 run, not the 2026-12-06 refresh.
+
 **Environment:** `web/.env.test`
 **Scope:** Sprint 1 register/authentication, User Management, and role-rights automated tests.
 
