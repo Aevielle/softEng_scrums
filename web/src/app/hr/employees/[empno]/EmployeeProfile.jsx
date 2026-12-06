@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { formatSalary } from '@/lib/jobhistory/filter';
 import { KIND_LABEL } from '@/lib/employees/timeline';
 import styles from './profile.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const initials = (e) => `${(e.firstname || '?')[0]}${(e.lastname || '')[0] || ''}`.toUpperCase();
 
@@ -72,7 +73,7 @@ export default function EmployeeProfile({ profile, isAdmin }) {
                 <small>{deleted ? 'The record is deleted. An Admin can restore it from the list.' : 'The record is in use.'}</small>
               </Field>
             )}
-            {isAdmin && <Field label="Stamp" wide>{e.stamp || '—'}</Field>}
+            {isAdmin && <Field label="Stamp" wide>{formatStamp(e.stamp)}</Field>}
           </dl>
         </div>
 

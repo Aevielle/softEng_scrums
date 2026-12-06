@@ -5,6 +5,7 @@ import { formatTotal } from '@/lib/sales/filter';
 import { countByStatus, filterLines, productLabel } from '@/lib/salesdetail/filter';
 import LineForm from './LineForm';
 import styles from './sales.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 const byCode = (a, b) => a.prodcode.localeCompare(b.prodcode);
@@ -174,7 +175,7 @@ export default function SaleDetailsDialog({ transno, isAdmin, perm, onClose, onT
                         {isAdmin && (
                           <td><span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span></td>
                         )}
-                        {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                        {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                         {showActions && (
                           <td className={styles.ac}>
                             {deleted ? (

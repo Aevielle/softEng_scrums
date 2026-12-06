@@ -8,6 +8,7 @@ import SaleDetailsDialog from './SaleDetailsDialog';
 import PaymentsDialog from './PaymentsDialog';
 import DeleteSaleDialog from './DeleteSaleDialog';
 import styles from './sales.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 const byNo = (a, b) => a.transno.localeCompare(b.transno);
@@ -186,7 +187,7 @@ export default function SalesClient({ initial, isAdmin, perm, linePerm, options,
                       <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
                     </td>
                   )}
-                  {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                  {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                   {showActions && (
                     <td className={styles.ac}>
                       {/* A deleted sale cannot be opened for changes (the server refuses it too) */}

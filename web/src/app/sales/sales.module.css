@@ -19,7 +19,7 @@
 .tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--hi); }
 .tabs button { padding: 5px 12px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
 .tabs button:hover { color: var(--text); }
-.tabs .on { background: rgba(79, 111, 232, .22); color: #A9BBFF; }
+.tabs .on { background: var(--ac); color: #fff; }
 
 /* search bar: follows the theme (dark panel like the mockup), magnifier on the right */
 .search {
@@ -78,8 +78,7 @@
 .tw tbody tr { border-bottom: 1px solid var(--table-line, var(--panel-line)); transition: background .2s; }
 .tw tbody tr:last-child { border-bottom: 0; }
 
-/* alternating rows: paint the row, not the cells */
-.tw tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+/* no striping: shading is reserved for soft-deleted (Inactive) rows, as in the Student Guide */
 .tw tbody tr:hover { background: var(--hover); }
 
 /* soft-deleted row: keep AFTER stripe and hover rules */

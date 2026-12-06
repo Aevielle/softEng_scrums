@@ -13,3 +13,23 @@ export function makeStamp(action: StampAction, email: string, at: Date = new Dat
     .replace(/[\u202f\u00a0]/g, ' ');
   return `${action} ${who} ${date} ${time}`;
 }
+
+// Stamps written by the database itself (imported or older rows) look like "ADD postgres 2026-11-21 05:40 PM" or
+// "RESTORE authenticator 2026-12-06 04:54 PM". Those are database roles, not app users. This only changes how a stamp is
+// SHOWN, to the shape in the Student Guide (Figure 9): "CREATED system 2026-11-21 5:40 PM". Nothing is changed in the database.
+const DB_ROLES = new Set(['postgres', 'authenticator', 'service_role', 'supabase_admin', 'anon', 'authenticated', 'dashboard_user']);
+const ACTION: Record<string, StampAction> = {
+  ADD: 'CREATED', INSERT: 'CREATED', CREATE: 'CREATED', CREATED: 'CREATED',
+  EDIT: 'EDITED', EDITED: 'EDITED', UPDATE: 'EDITED', UPDATED: 'EDITED', RESTORE: 'EDITED', RESTORED: 'EDITED',
+  DELETE: 'DELETED', DELETED: 'DELETED',
+};
+
+export function formatStamp(raw: string | null | undefined): string {
+  const text = (raw ?? '').trim();
+  if (!text) return '—';
+  const m = text.match(/^([A-Za-z]+)\s+(\S+)\s+(\d{4}-\d{2}-\d{2})\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm])$/);
+  if (!m) return text;
+  const action = ACTION[m[1].toUpperCase()] ?? m[1].toUpperCase();
+  const who = DB_ROLES.has(m[2].toLowerCase()) ? 'system' : m[2];
+  return `${action} ${who} ${m[3]} ${Number(m[4])}:${m[5]} ${m[6].toUpperCase()}`;
+}

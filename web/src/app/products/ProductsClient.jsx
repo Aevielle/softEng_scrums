@@ -7,6 +7,7 @@ import { countByStatus, filterProducts, formatPrice } from '@/lib/products/filte
 import ProductFormDialog from './ProductFormDialog';
 import PriceHistoryDialog from './PriceHistoryDialog';
 import styles from './products.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 
@@ -250,7 +251,7 @@ export default function ProductsClient({ initial, isAdmin, perm }) {
                       <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
                     </td>
                   )}
-                  {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                  {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                   <td className={styles.ac}>
                     {deleted ? (
                       // Restore is for Admin / Superadmin only; only they ever see an Inactive row.
