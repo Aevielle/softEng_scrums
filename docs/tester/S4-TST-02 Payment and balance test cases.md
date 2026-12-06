@@ -1,19 +1,29 @@
 # S4-TST-02: Payment and Balance Test Cases
 
-## Latest refresh — 2026-12-06
+## Latest refresh — 2026-12-06 (isolated and read-only backend runs)
 
-**Branch:** `test/s4-tst-02-payment-balance-refresh`, based on latest `main` (`d180528`).
-**Environment:** Local-only placeholder Supabase settings. No configured remote test database was accessed.
+**Branch:** `test/s4-tst-02-live-verification`, based on latest `main` (`bbbbbda`).
+**Environment:** The isolated project in ignored `web/.env.test-database` was used for browser/API tests and temporary fixtures. `.env.test` points to a different project and was used only for SELECT-only checks; no sign-in, writes, or deletes were performed there. No application code or environment files were changed, and Docker was not used.
 
-| Test group | Result |
+| Case | Result |
 |---|---|
-| Payment and sales helper unit tests | **Pass** — 2 suites, 25 tests |
-| PB-01 through PB-09 live UI/API/database cases | **Blocked / not run** — no local Supabase service or seeded accounts; `.env.test` points to a non-loopback target |
-| Product bugs found in executed tests | **None** — all executed tests passed; the live acceptance cases remain unverified |
+| PB-01 — add a valid payment | **Fail** — POST for active sale `TR000004` returned HTTP 500 because `payment.stamp` is missing on the fresh migrated database; no receipt was written. Reported under #337. |
+| PB-02 — payment for missing sale | **Pass** — POST for `ZZT99999` returned HTTP 404 `NOT_FOUND`; no write occurred. |
+| PB-03 — overpayment and duplicate OR number | **Not run live** — payment writes fail on the missing `payment.stamp` column. |
+| PB-04 — sale total, active payments, and balance | **Pass for existing view data** — `TR000004`: total 5700.04, paid 3700.40, balance 1999.64; the active payment rows summed to 3700.40. |
+| PB-05 — fully paid sale balance | **Pass for existing view data** — `TR000001`: total and paid 3284.70, balance 0.00. |
+| PB-06 — customer balance | **Pass for existing view data** — `C0004` totals matched the sum of its sale rows (total 7093.04, paid 5093.40, balance 1999.64). Read-only checks on `.env.test` also reconciled all 91 customer rows. |
+| PB-07 — deleted sales and payments excluded | **Pass on isolated fixtures** — a temporary soft-deleted payment did not change the sale balance, and a temporary soft-deleted sale disappeared from the balance view; both fixtures were cleaned up. On `.env.test`, its one deleted sale was excluded, but no deleted payments existed to inspect. |
+| PB-08 — invalid payment inputs | **Helper tests pass; live API not run** — see automated coverage below. |
+| PB-09 — role rights and server-side refusal | **Not run live** — `/sales` fails before rendering; real seeded Admin/Superadmin login also needs an unconfigured email sender. |
 
-The S4-DEV-03 payment and S4-DEV-06 balance dependencies are merged. The remaining blocker is an isolated test database and seeded account; the remote `.env.test` target was not used because these scenarios create payments and modify test records. No bug issues were created from the passing helper tests.
+The app's `/sales` page returns HTTP 500 because `sales.stamp` is missing from the fresh database created by migrations 001–021. GET and valid-payment POST `/api/sales/TR000004/payments` also return HTTP 500 because `payment.stamp` is missing. These are the same migration/schema gap reported in #337 after the HR page failed on `employee.stamp`. The actual seeded Admin/Superadmin login returned HTTP 502 because `GMAIL_USER` is not configured; the isolated browser checks used the built-in demo Superadmin instead.
 
-Exact command, from `web/`:
+The `.env.test` SELECT-only reconciliation checked 125 active sale rows and 91 customer rows: sale arithmetic, active payment sums, customer aggregation, a fully paid zero balance, and exclusion of its single deleted sale all passed. It contained no deleted payment rows, so that case was not measurable there. No original-project writes were made.
+
+The S4-DEV-03 payment and S4-DEV-06 balance dependencies are merged. The write and UI acceptance criteria remain incomplete because the clean migration set is missing columns expected by the app. Keep #166 open; do not close it until the schema is fixed and PB-01, PB-03, PB-08, and PB-09 are retested.
+
+Exact helper-test command, from `web/`:
 
 ```powershell
 $env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
@@ -25,7 +35,7 @@ $env:SUPABASE_ANON_KEY = 'unit-test-placeholder'
   src/test/unit/api/sales/sales.helpers.test.jsx
 ```
 
-These helper tests cover payment input validation, OR-number generation, payment status filtering, and centavo conversion. They do not prove payment persistence or the sale/customer balance views; PB-01 through PB-09 remain unverified.
+**Result:** 2 suites passed, 25 tests passed. These tests cover payment input validation, OR-number generation, payment status filtering, and centavo conversion; they do not prove persistence or live authorization.
 
 ## Previous run — 2026-12-04
 
