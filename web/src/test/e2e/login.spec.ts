@@ -11,7 +11,7 @@ test('signs in and opens the dashboard', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Email').fill(regularUser.email);
   await page.locator('#loginPassword').fill(regularUser.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Sign in to Hope ERP' }).getByRole('button', { name: 'Sign in', exact: true }).click();
 
   await expect(page.getByText('Sign in successful')).toBeVisible();
   await page.getByRole('button', { name: 'Proceed to Dashboard' }).click();
@@ -33,12 +33,12 @@ test('rejects an incorrect password', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Email').fill(regularUser.email);
   await page.locator('#loginPassword').fill('definitely-wrong');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Sign in to Hope ERP' }).getByRole('button', { name: 'Sign in', exact: true }).click();
 
   await expect(
     page.getByText('Invalid email or password. Please check and try again.')
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole('dialog', { name: 'Sign in to Hope ERP' })).toBeVisible();
    await page.screenshot({
     path: path.join(
       __dirname,

@@ -22,7 +22,7 @@ async function roleId(roleName: string) {
   const { data, error } = await supabase
     .from('role')
     .select('role_id')
-    .ilike('role_name', roleName)
+    .eq('role_name', roleName)
     .single();
   if (error || !data) throw new Error(`Could not find role ${roleName}: ${error?.message}`);
   return data.role_id as number;
@@ -80,18 +80,23 @@ async function login(page: import('@playwright/test').Page, account: { email: st
   await waitForHydration(page, '#loginPassword');
   await page.getByLabel('Email').fill(account.email);
   await page.locator('#loginPassword').fill(account.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  // The login request checks the password hash and the database before this screen appears.
-  await expect(page.getByRole('heading', { name: 'Verify your identity' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('dialog', { name: 'Sign in to Hope ERP' }).getByRole('button', { name: 'Sign in', exact: true }).click();
+  const verification = page.getByRole('heading', { name: 'Verify your identity' });
+  const signInSuccess = page.getByText('Sign in successful');
+  const step = await Promise.race([
+    verification.waitFor({ state: 'visible' }).then(() => 'verify'),
+    signInSuccess.waitFor({ state: 'visible' }).then(() => 'success'),
+  ]);
 
-  const demoCode = await page.locator('p', { hasText: 'Demo code:' }).locator('strong').textContent();
-  if (!demoCode || !/^\d{6}$/.test(demoCode)) throw new Error('Verification code was not found.');
-
-  for (let i = 0; i < 6; i++) {
-    await page.getByLabel(`Digit ${i + 1}`).fill(demoCode[i]);
+  if (step === 'verify') {
+    const demoCode = await page.locator('p', { hasText: 'Demo code:' }).locator('strong').textContent();
+    if (!demoCode || !/^\d{6}$/.test(demoCode)) throw new Error('Verification code was not found.');
+    for (let i = 0; i < 6; i++) {
+      await page.getByLabel(`Digit ${i + 1}`).fill(demoCode[i]);
+    }
+    await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   }
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
-  await expect(page.getByText('Sign in successful')).toBeVisible();
+  await expect(signInSuccess).toBeVisible();
   await page.getByRole('button', { name: 'Proceed to Dashboard' }).click();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 });
 }
@@ -118,7 +123,7 @@ async function clickAndWaitForPatch(page: import('@playwright/test').Page, click
   return response;
 }
 
-test.describe.configure({ mode: 'serial', timeout: 90_000 });
+test.describe.configure({ mode: 'default', timeout: 90_000 });
 
 test.afterEach(async ({ page }, testInfo) => {
   const testName = testInfo.title

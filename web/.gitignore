@@ -48,7 +48,8 @@ next-env.d.ts
 
 # Next.js local secrets and generated files
 web/.env.local
-web/.env.*.local
+web/.env.test
+web/.env.test.example
 web/.next/
 web/node_modules/
 web/out/
