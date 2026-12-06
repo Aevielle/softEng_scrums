@@ -3,6 +3,10 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { newToken, hashToken, RESET_TTL_MIN } from '@/lib/auth/reset';
 import { sendResetEmail } from '@/lib/auth/mailer';
 import { siteOrigin } from '@/lib/auth/origin';
+import { explainMailError } from '@/lib/auth/mailer';
+
+// Gmail can take a few seconds; the default limit on some Vercel plans is 10 s, which killed the request mid-send.
+export const maxDuration = 30;
 
 const GENERIC = 'If that email is registered, we sent a secure reset link. Check your inbox.';
 
@@ -66,7 +70,8 @@ export async function POST(req: Request) {
       .from('password_reset_tokens')
       .update({ is_used: true })
       .eq('user_id', user.user_id)
-      .eq('is_used', false);
+      .eq('is_used', false)
+      .not('token_hash', 'like', 'otp%'); // leave pending sign-in codes alone
 
     if (cancelError) {
       console.error('[forgot-password] could not cancel old links (table password_reset_tokens):', cancelError.message, cancelError.code);
@@ -90,21 +95,29 @@ export async function POST(req: Request) {
     const deliver = () => sendResetEmail(user.email, user.first_name || 'there', link, RESET_TTL_MIN);
 
     // Wait for the mail instead of using after(): serverless hosts can stop a background task before Gmail answers.
-    // A mail problem is shown while developing; in production it is logged and the answer stays the same generic one.
     try {
       await Promise.race([
         deliver(),
         new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Mail server did not answer in 12 seconds')), 12_000)),
       ]);
     } catch (err) {
-      console.error('[forgot-password] email failed:', err);
-      if (process.env.NODE_ENV === 'development') {
-        const reason = err instanceof Error ? err.message : String(err);
-        return NextResponse.json(
-          { code: 'EMAIL', title: 'Email not sent', message: `Email failed: ${reason}` },
-          { status: 502 }
-        );
-      }
+      // Used to be swallowed in production, so the screen said "sent" while nothing left the server.
+      // The full reason goes to the log (Vercel > Logs); the screen gets a plain message.
+      console.error('[forgot-password] email failed:', explainMailError(err));
+      await supabaseAdmin.from('password_reset_tokens').update({ is_used: true }).eq('token_hash', hashToken(token));
+
+      const reason = explainMailError(err);
+      return NextResponse.json(
+        {
+          code: 'EMAIL',
+          title: 'Email not sent',
+          message:
+            process.env.NODE_ENV === 'development'
+              ? `Email failed: ${reason}`
+              : 'We could not send the email right now. Please try again in a few minutes.',
+        },
+        { status: 502 }
+      );
     }
 
     return sent();

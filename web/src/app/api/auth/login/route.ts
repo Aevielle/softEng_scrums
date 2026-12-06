@@ -3,6 +3,10 @@ import bcrypt from 'bcryptjs';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createSession } from '@/lib/auth/session';
 import { getSettings } from '@/lib/settings/service';
+import { isAdmin } from '@/lib/auth/roles';
+import { issueLoginCode, CodeMailError, CodeLimitError } from '@/lib/auth/login-code';
+
+export const maxDuration = 30; // the code email is sent before answering
 
 // Used so unknown emails take the same time as wrong passwords
 const DUMMY_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8.5G3b6dZlZk1X9F7sZ0vYQ3m8pYqe';
@@ -55,17 +59,22 @@ export async function POST(req: Request) {
     const demo = !user && process.env.DEMO_LOGIN === 'true' ? DEMO_ACCOUNTS[cleanEmail] : undefined;
 
     if (demo) {
+      const { verify } = await getSettings();
+      const info = { firstName: demo.firstName, email: cleanEmail, role: demo.role };
+
+      // Demo Admin / Superadmin: same code step, but nothing to email (no real mailbox), so the screen shows the code.
+      if (isAdmin(demo.role) && verify) {
+        const sent = await issueLoginCode({
+          uid: null, email: cleanEmail, name: demo.firstName, role: demo.role, mustChange: false, remember: !!remember,
+        });
+        return NextResponse.json({ verify: true, step: 'code', ...sent, user: info });
+      }
+
       await createSession(
         { sub: `demo-${demo.role.toLowerCase()}`, role: demo.role, mustChange: false },
         !!remember
       );
-      const { verify } = await getSettings();
-
-      return NextResponse.json({
-        redirect: '/dashboard',
-        verify,
-        user: { firstName: demo.firstName, email: cleanEmail, role: demo.role },
-      });
+      return NextResponse.json({ redirect: '/dashboard', verify: false, user: info });
     }
 
     // Created with Google / GitHub: no password exists yet, so nothing typed can ever match.
@@ -106,16 +115,45 @@ export async function POST(req: Request) {
     const roleObj = Array.isArray(user.role) ? user.role[0] : user.role;
     const roleName = roleObj?.role_name ?? 'User';
 
+    const { verify } = await getSettings();
+
+    // Admin / Superadmin: the password alone is not enough. No session yet: a code goes to their email first,
+    // and the session is only created by /api/auth/verify-code once that code is right.
+    if (isAdmin(roleName) && verify) {
+      try {
+        const sent = await issueLoginCode({
+          uid: user.user_id,
+          email: user.email,
+          name: user.first_name || 'there',
+          role: roleName,
+          mustChange: !!user.must_change_password,
+          remember: !!remember,
+        });
+        return NextResponse.json({
+          verify: true,
+          step: 'code',
+          ...sent,
+          user: { firstName: user.first_name, email: user.email, role: roleName },
+          redirect: user.must_change_password ? '/set-password' : '/dashboard',
+        });
+      } catch (e) {
+        if (e instanceof CodeLimitError) return fail('TOO_MANY', e.message, 429);
+        if (e instanceof CodeMailError) {
+          // The password was right, so saying the mail failed reveals nothing to a stranger
+          return fail('EMAIL', 'We could not send the verification code to your email. Please try again in a moment.', 502);
+        }
+        throw e;
+      }
+    }
+
     await createSession(
       { sub: String(user.user_id), role: roleName, mustChange: !!user.must_change_password },
       !!remember
     );
 
-    const { verify } = await getSettings();
-
     return NextResponse.json({
       redirect: user.must_change_password ? '/set-password' : '/dashboard',
-      verify,
+      verify: false,
       user: { firstName: user.first_name, email: user.email, role: roleName },
     });
   } catch (err) {
