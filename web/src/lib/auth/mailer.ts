@@ -27,7 +27,14 @@ function settings() {
 
 function getTransporter() {
   const s = settings();
-  transporter ??= nodemailer.createTransport({ service: 'gmail', auth: s.auth });
+  // Timeouts so a blocked network can never hang a request; the transporter is rebuilt after a failure.
+  transporter ??= nodemailer.createTransport({
+    service: 'gmail',
+    auth: s.auth,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
   return transporter;
 }
 
@@ -49,7 +56,13 @@ async function deliver(to: string, subject: string, text: string, html: string) 
   const t = getTransporter();
   const { user } = settings();
 
-  const info = await t.sendMail({ from: `"Hope, Inc. ERP" <${user}>`, to, subject, text, html });
+  let info;
+  try {
+    info = await t.sendMail({ from: `"Hope, Inc. ERP" <${user}>`, to, subject, text, html });
+  } catch (e) {
+    transporter = null; // a bad connection or expired token must not stick around
+    throw e;
+  }
 
   if (!info.accepted?.length) {
     throw new Error(`Mail server rejected the recipient: ${JSON.stringify(info.rejected)}`);

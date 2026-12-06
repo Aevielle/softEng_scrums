@@ -1,4 +1,4 @@
-import { NextResponse, after } from 'next/server';
+import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { newToken, hashToken, RESET_TTL_MIN } from '@/lib/auth/reset';
 import { sendResetEmail } from '@/lib/auth/mailer';
@@ -8,9 +8,17 @@ const GENERIC = 'If that email is registered, we sent a secure reset link. Check
 
 const sent = () => NextResponse.json({ message: GENERIC, expiresIn: RESET_TTL_MIN * 60 });
 
-const serverError = () =>
+// `step` and the database message are only shown while developing; production only logs them.
+const serverError = (step = 'unknown', detail = '') =>
   NextResponse.json(
-    { code: 'SERVER', title: 'Server Error', message: 'Something went wrong on our side. Please try again.' },
+    {
+      code: 'SERVER',
+      title: 'Server Error',
+      message:
+        process.env.NODE_ENV === 'development' && detail
+          ? `Something went wrong (${step}): ${detail}`
+          : 'Something went wrong on our side. Please try again.',
+    },
     { status: 500 }
   );
 
@@ -41,7 +49,7 @@ export async function POST(req: Request) {
     // A failed lookup is a server problem, not "no such account"
     if (lookupError) {
       console.error('[forgot-password] user lookup failed:', lookupError.message, lookupError.code);
-      return serverError();
+      return serverError('user lookup', lookupError.message);
     }
 
     // Unknown, blocked or not-yet-approved account: send nothing, answer the same way
@@ -61,8 +69,8 @@ export async function POST(req: Request) {
       .eq('is_used', false);
 
     if (cancelError) {
-      console.error('[forgot-password] could not cancel old links:', cancelError.message, cancelError.code);
-      return serverError();
+      console.error('[forgot-password] could not cancel old links (table password_reset_tokens):', cancelError.message, cancelError.code);
+      return serverError('old links', cancelError.message);
     }
 
     const token = newToken();
@@ -74,39 +82,34 @@ export async function POST(req: Request) {
     });
 
     if (insertError) {
-      console.error('[forgot-password] token insert failed:', insertError.message, insertError.code);
-      return serverError();
+      console.error('[forgot-password] token insert failed (table password_reset_tokens):', insertError.message, insertError.code);
+      return serverError('new link', insertError.message);
     }
 
     const link = `${siteOrigin(req)}/reset-password?token=${token}`;
     const deliver = () => sendResetEmail(user.email, user.first_name || 'there', link, RESET_TTL_MIN);
 
-    if (process.env.NODE_ENV === 'development') {
-      // While developing, show a mail problem right away
-      try {
-        await deliver();
-      } catch (err) {
-        console.error('[forgot-password] email failed:', err);
+    // Wait for the mail instead of using after(): serverless hosts can stop a background task before Gmail answers.
+    // A mail problem is shown while developing; in production it is logged and the answer stays the same generic one.
+    try {
+      await Promise.race([
+        deliver(),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Mail server did not answer in 12 seconds')), 12_000)),
+      ]);
+    } catch (err) {
+      console.error('[forgot-password] email failed:', err);
+      if (process.env.NODE_ENV === 'development') {
         const reason = err instanceof Error ? err.message : String(err);
         return NextResponse.json(
           { code: 'EMAIL', title: 'Email not sent', message: `Email failed: ${reason}` },
           { status: 502 }
         );
       }
-    } else {
-      // Production: after the response, so response time doesn't reveal anything
-      after(async () => {
-        try {
-          await deliver();
-        } catch (err) {
-          console.error('[forgot-password] email failed:', err);
-        }
-      });
     }
 
     return sent();
   } catch (err) {
     console.error('[forgot-password] unexpected error:', err);
-    return serverError();
+    return serverError('crash', err instanceof Error ? err.message : String(err));
   }
 }
