@@ -172,6 +172,15 @@ export default function LoginPage({
   const badEmail = submitted && !EMAIL_RE.test(form.email.trim());
   const emptyPass = submitted && !form.password;
 
+  // The standalone /login route IS the popup on the landing page: send the visitor there so the popup opens.
+  // The rest of the query (for example ?oauth=...) travels along for the popup to read.
+  useEffect(() => {
+    if (modal) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("auth", "login");
+    router.replace(`/?${params.toString()}`);
+  }, [modal, router]);
+
   // Toast closes itself after a few seconds.
   useEffect(() => {
     if (!error) return;
@@ -181,6 +190,7 @@ export default function LoginPage({
 
   // Result of a Google / GitHub sign-in: /login?oauth=created|pending|blocked|...
   useEffect(() => {
+    if (!modal) return; // the standalone page only redirects; the popup on the landing page reads the result
     const params = new URLSearchParams(window.location.search);
     const code = params.get("oauth");
     if (!code) return;
@@ -436,6 +446,9 @@ export default function LoginPage({
   }
 
   const wrapClass = `${styles.wrap} ${modal ? styles.modalWrap : ""}`;
+
+  // Standalone /login: nothing to draw while the redirect above runs
+  if (!modal) return null;
 
   /* ---------- Sign in confirmed ---------- */
   if (welcome) {

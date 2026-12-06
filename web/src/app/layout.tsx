@@ -20,8 +20,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={poppins.variable}>
-      <body>{children}</body>
+    <html lang="en" className={poppins.variable} suppressHydrationWarning>
+      {/* Browser extensions (Grammarly, etc.) add attributes to <body> before React loads; this only silences that one warning */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

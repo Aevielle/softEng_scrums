@@ -107,7 +107,7 @@ export default function SetPasswordPage() {
 
       // Session expired or missing
       if (res.status === 401) {
-        window.location.href = '/login';
+        window.location.href = '/?auth=login';
         return;
       }
 

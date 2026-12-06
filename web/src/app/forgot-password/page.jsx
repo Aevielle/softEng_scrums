@@ -293,7 +293,7 @@ export default function ForgotPasswordPage({
       Return to sign in →
     </button>
   ) : (
-    <Link href="/login" className={styles.linkButton}>
+    <Link href="/?auth=login" className={styles.linkButton}>
       Return to sign in →
     </Link>
   );
@@ -337,7 +337,7 @@ export default function ForgotPasswordPage({
               Return to sign in
             </button>
           ) : (
-            <Link href="/login" className={`${styles.submit} ${styles.submitLink}`}>
+            <Link href="/?auth=login" className={`${styles.submit} ${styles.submitLink}`}>
               Return to sign in
             </Link>
           )}

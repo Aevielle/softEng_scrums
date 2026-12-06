@@ -164,7 +164,7 @@ export default function ResetForm({ token }) {
           This reset link is invalid, expired, or already used. Request a new one
           from the sign-in screen.
         </p>
-        <Link href="/login" className={`${styles.submit} ${styles.submitLink}`}>
+        <Link href="/?auth=login" className={`${styles.submit} ${styles.submitLink}`}>
           Return to sign in
         </Link>
       </section>
@@ -189,7 +189,7 @@ export default function ResetForm({ token }) {
           Your new password has been saved. You can now return to sign in securely.
         </p>
 
-        <Link href="/login" className={`${styles.submit} ${styles.submitLink}`}>
+        <Link href="/?auth=login" className={`${styles.submit} ${styles.submitLink}`}>
           Return to sign in
         </Link>
       </section>
@@ -282,7 +282,7 @@ export default function ResetForm({ token }) {
       </button>
 
       <p className={styles.foot}>
-        <Link href="/login" className={styles.linkButton}>
+        <Link href="/?auth=login" className={styles.linkButton}>
           Return to sign in →
         </Link>
       </p>
