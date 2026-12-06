@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: './src/test/e2e',
   fullyParallel: true,
   reporter: 'list',
+  outputDir: './test-results', // generated on every run; keep it in .gitignore
 
   // Bugs #268 / #269: the defaults (30 s per test, 5 s per check) were too tight for the dev server.
   // One User Management case signs in, loads /users and talks to the remote database several times,

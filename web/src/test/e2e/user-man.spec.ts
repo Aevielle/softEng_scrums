@@ -132,7 +132,8 @@ test.afterEach(async ({ page }, testInfo) => {
   );
 
   await page.screenshot({ path: screenshotPath, fullPage: true });
-  await testInfo.attach(`${testName}-${testInfo.status}`, {
+  // Short fixed name: Playwright adds a long hash and the test title to this path, which overflowed Windows' limit.
+  await testInfo.attach('screenshot', {
     path: screenshotPath,
     contentType: 'image/png',
   });
