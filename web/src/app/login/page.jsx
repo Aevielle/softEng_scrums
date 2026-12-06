@@ -30,6 +30,7 @@ const TITLES = {
   NOT_FOUND: "Account not Found",
   INVALID: "Sign in failed",
   BLOCKED: "Account Blocked",
+  NO_PASSWORD: "Use Google or GitHub",
   PENDING: "Account Pending",
   SERVER: "Server Error",
 };
@@ -57,6 +58,10 @@ const OAUTH_NOTICES = {
   unverified: {
     title: "Email not verified",
     message: "The email on that Google or GitHub account is not verified.",
+  },
+  closed: {
+    title: "Registration closed",
+    message: "Ask a Superadmin to open registration.",
   },
   cancelled: {
     title: "Sign-in cancelled",
@@ -334,7 +339,7 @@ export default function LoginPage({
       setForm((previous) => ({ ...previous, password: "" }));
 
       // Admin / Superadmin accounts must pass the verification code step.
-      if (/admin/i.test(info.role)) {
+      if (/admin/i.test(info.role) && result.verify !== false) {
         startVerification(info);
       } else {
         // Confirm the sign in in the popup, then "Proceed to Dashboard".

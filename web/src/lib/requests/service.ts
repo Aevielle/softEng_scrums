@@ -150,8 +150,8 @@ async function grantedIds(userId: number): Promise<Set<number>> {
 }
 
 export async function accessOptionsFor(userId: number | null): Promise<AccessOption[]> {
-  if (userId === null) return [];
-  const [catalogue, granted] = await Promise.all([loadCatalogue(), grantedIds(userId)]);
+  // A demo session has no account row, so it holds no rights: every one of them can be asked for.
+  const [catalogue, granted] = await Promise.all([loadCatalogue(), userId === null ? Promise.resolve(new Set<number>()) : grantedIds(userId)]);
   return RIGHTS_LAYOUT.map((layout) => {
     const inModule = catalogue.filter((r) => r.moduleId === layout.moduleId);
     const open = sortModuleRights(layout, inModule.filter((r) => !granted.has(r.rightId)));

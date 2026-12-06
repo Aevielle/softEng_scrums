@@ -1,0 +1,39 @@
+/* System Settings: the prototype's card (max-width 520px), in the same theme variables as the other pages. */
+.card {
+  max-width: 520px; padding: 24px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--text); box-shadow: var(--sh);
+}
+.card label { display: block; margin: 12px 0 5px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.card label.first { margin-top: 0; }
+.card input:not([type='checkbox']) {
+  width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
+  font: inherit; font-size: 14px;
+}
+.card input:not([type='checkbox']):focus { outline: 0; border-color: var(--ac); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 25%, transparent); }
+.card label.cb {
+  display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 13px; font-weight: 500; color: var(--text); cursor: pointer; user-select: none;
+}
+.card label.cb input {
+  appearance: none; -webkit-appearance: none; display: grid; place-items: center; flex: none; width: 18px; height: 18px; margin: 0; padding: 0;
+  border: 1.5px solid var(--muted); border-radius: 5px; background: var(--bg); cursor: pointer; transition: background .2s, border-color .2s;
+}
+.card label.cb input:checked { background: linear-gradient(135deg, var(--ac), var(--ac2)); border-color: var(--ac); }
+.card label.cb input:checked::after {
+  content: ''; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px);
+}
+.card label.cb input:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.save {
+  margin-top: 20px; padding: 9px 16px; border: 0; border-radius: 10px; color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+  background: linear-gradient(135deg, var(--ac), var(--ac2)); transition: transform .2s, opacity .2s;
+}
+.save:hover:not(:disabled) { transform: translateY(-1px); }
+.save:disabled { opacity: .55; cursor: not-allowed; }
+
+.toasts { position: fixed; top: 76px; right: 16px; z-index: 10005; display: grid; gap: 8px; }
+.toast {
+  display: grid; gap: 2px; max-width: 340px; padding: 12px 16px; border: 1px solid var(--line); border-left: 4px solid var(--ok);
+  border-radius: 12px; background: var(--card); color: var(--text); box-shadow: var(--sh);
+}
+.toast b { font-size: 15px; }
+.toast span { font-size: 13px; color: var(--muted); }
+.err { border-left-color: var(--er); }

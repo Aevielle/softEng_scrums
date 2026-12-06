@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { validatePassword } from "@/lib/auth/password";
 import { sendRegistrationEmail } from "@/lib/auth/mailer";
+import { getSettings } from "@/lib/settings/service";
 
 
 
@@ -37,6 +38,9 @@ export async function POST(request: Request) {
   try {
     let body: Record<string, unknown>;
     try {
+      if (!(await getSettings()).reg) {
+        return reply(false, "Registration is closed. Ask a Superadmin to open registration.", 403);
+      }
       body = await request.json();
     } catch {
       return reply(false, "Invalid request. Please check your details and try again.", 400);

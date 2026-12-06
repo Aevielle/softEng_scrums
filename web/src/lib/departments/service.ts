@@ -1,3 +1,4 @@
+import { listsAreEmpty } from '@/lib/settings/service';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { CurrentUser } from '@/lib/auth/permissions';
 import { hasRight } from '@/lib/auth/rights';
@@ -34,6 +35,7 @@ function toRow(r: DbDepartment, actor: Actor): DepartmentRow {
  *  - User: Active departments only, and the Status / Stamp fields are not even selected.
  */
 export async function listDepartments(actor: Actor): Promise<DepartmentRow[]> {
+  if (await listsAreEmpty()) return []; // System Settings: "Demo: show empty lists"
   if (actor.role !== 'user') {
     const { data, error } = await supabaseAdmin.from('department').select(SELECT).order('deptcode', { ascending: true });
     if (error) throw asError(error);
