@@ -5,6 +5,7 @@ import { formatTotal } from '@/lib/sales/filter';
 import { countByStatus, filterPayments } from '@/lib/payments/filter';
 import PaymentForm from './PaymentForm';
 import styles from './sales.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 const byOr = (a, b) => a.paydate.localeCompare(b.paydate) || a.orno.localeCompare(b.orno);
@@ -121,7 +122,7 @@ export default function PaymentsDialog({ transno, isAdmin, onClose, onSummary, n
                         <td>{p.paydate}</td>
                         <td className={styles.num}>{formatTotal(p.amount)}</td>
                         {isAdmin && <td><span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{p.status}</span></td>}
-                        {isAdmin && <td className={styles.stamp}>{p.stamp || '—'}</td>}
+                        {isAdmin && <td className={styles.stamp}>{formatStamp(p.stamp)}</td>}
                       </tr>
                     );
                   })}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { currentEffdate, filterHistory, formatSalary, isActive, newestFirst } from '@/lib/jobhistory/filter';
 import HistoryForm from './HistoryForm';
 import styles from './hr.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 
@@ -178,7 +179,7 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
                         <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
                       </td>
                     )}
-                    {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                    {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                     <td className={styles.ac}>
                       {/* Figure 16: a deleted row has no actions. */}
                       {!deleted && (
@@ -189,7 +190,7 @@ export default function HistoryDialog({ emp, isAdmin, perm = { add: false, edit:
                             </button>
                           )}
                           {perm.del && (
-                            <button type="button" className={`${styles.btn} ${styles.sm}`} disabled={busy} onClick={() => remove(r)}>
+                            <button type="button" className={`${styles.btn} ${styles.sm} ${styles.danger}`} disabled={busy} onClick={() => remove(r)}>
                               Delete
                             </button>
                           )}

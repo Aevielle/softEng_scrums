@@ -5,6 +5,7 @@ import { countByStatus, filterDepartments } from '@/lib/departments/filter';
 import { nextDeptCode } from '@/lib/departments/form';
 import DepartmentForm from './DepartmentForm';
 import styles from './hr.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 const byCode = (a, b) => a.deptcode.localeCompare(b.deptcode);
@@ -138,7 +139,7 @@ export default function DepartmentsTab({ initial, isAdmin, perm = { add: false, 
                       <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
                     </td>
                   )}
-                  {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                  {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                   <td className={styles.ac}>
                     {/* Figure 19: a deleted row shows Restore only (Admin / Superadmin). Figure 22: a User sees Edit / Delete they hold. */}
                     {deleted ? (
@@ -155,7 +156,7 @@ export default function DepartmentsTab({ initial, isAdmin, perm = { add: false, 
                           </button>
                         )}
                         {perm.del && (
-                          <button type="button" className={`${styles.btn} ${styles.sm}`} disabled={busy} onClick={() => act(r, 'delete')}>
+                          <button type="button" className={`${styles.btn} ${styles.sm} ${styles.danger}`} disabled={busy} onClick={() => act(r, 'delete')}>
                             Delete
                           </button>
                         )}

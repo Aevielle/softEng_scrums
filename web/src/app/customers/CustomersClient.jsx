@@ -6,6 +6,7 @@ import { formatTotal } from '@/lib/sales/filter';
 import CustomerForm from './CustomerForm';
 import DeleteCustomerDialog from './DeleteCustomerDialog';
 import styles from './customers.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 const byNo = (a, b) => a.custno.localeCompare(b.custno);
@@ -156,7 +157,7 @@ export default function CustomersClient({ initial, isAdmin, perm }) {
                       <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
                     </td>
                   )}
-                  {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                  {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                   {showActions && (
                     <td className={styles.ac}>
                       {deleted ? (

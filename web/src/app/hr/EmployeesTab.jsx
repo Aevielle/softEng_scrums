@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { countByStatus, filterEmployees } from '@/lib/employees/filter';
 import EmployeeForm from './EmployeeForm';
 import HistoryDialog from './HistoryDialog';
 import styles from './hr.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 const TABS = ['Active', 'Inactive', 'All'];
 const byNo = (a, b) => a.empno.localeCompare(b.empno);
@@ -148,12 +148,7 @@ export default function EmployeesTab({
               const busy = busyNo === r.empno;
               return (
                 <tr key={r.empno} className={deleted ? styles.deleted : ''}>
-                  {/* S3-DEV-07: the employee number opens the profile page (details, current job, job timeline). */}
-                  <td>
-                    <Link href={`/hr/employees/${encodeURIComponent(r.empno)}`} className={styles.link} aria-label={`Open profile of ${r.empno}`}>
-                      <b>{r.empno}</b>
-                    </Link>
-                  </td>
+                  <td><b>{r.empno}</b></td>
                   <td>{r.lastname}</td>
                   <td>{r.firstname}</td>
                   <td>{r.gender || '—'}</td>
@@ -165,7 +160,7 @@ export default function EmployeesTab({
                       <span className={`${styles.pill} ${deleted ? styles.x : ''}`}>{r.status}</span>
                     </td>
                   )}
-                  {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                  {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                   <td className={styles.ac}>
                     {/* Figure 15: a deleted row shows Restore only (Admin / Superadmin), so no History / Edit / Delete there. */}
                     {deleted ? (
@@ -187,7 +182,7 @@ export default function EmployeesTab({
                           </button>
                         )}
                         {perm.del && (
-                          <button type="button" className={`${styles.btn} ${styles.sm}`} disabled={busy} onClick={() => act(r, 'delete')}>
+                          <button type="button" className={`${styles.btn} ${styles.sm} ${styles.danger}`} disabled={busy} onClick={() => act(r, 'delete')}>
                             Delete
                           </button>
                         )}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatPrice } from '@/lib/products/filter';
 import { byEffdateDesc, countPrices, filterPrices, validatePriceInput } from '@/lib/products/prices';
 import styles from './products.module.css';
+import { formatStamp } from '@/lib/stamp';
 
 // Price History dialog (S2-DEV-07), Figures 12 and 13.
 // Admin / Superadmin: status tabs + Status and Stamp columns (Figure 12).
@@ -231,7 +232,7 @@ export default function PriceHistoryDialog({ product, isAdmin, perm, onClose, on
                         <span className={`${styles.pill} ${inactive ? styles.x : ''}`}>{r.status}</span>
                       </td>
                     )}
-                    {isAdmin && <td className={styles.stamp}>{r.stamp || '—'}</td>}
+                    {isAdmin && <td className={styles.stamp}>{formatStamp(r.stamp)}</td>}
                     <td className={styles.ac}>
                       {inactive ? (
                         <span className={styles.stamp}>—</span>
