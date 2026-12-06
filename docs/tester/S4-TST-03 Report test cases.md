@@ -1,6 +1,22 @@
 # S4-TST-03: Report Test Cases
 
-## Latest refresh — 2026-12-07
+## Live verification — 2026-12-07
+
+**Branch:** `test/s4-tst-03-live-verification`, based on `origin/main` (`bbbbbda`).
+**Environment:** Isolated `web/.env.test-database` backend, demo data, and disposable `User` accounts. `.env.test` was not used. No application or environment files were changed.
+
+| Acceptance area | Result |
+|---|---|
+| Seven reports show correct demo data | **Fail / blocked** — six reports loaded; Product Master List returned HTTP 500 because `pricehist.stamp` is missing. Reported under bug #337. |
+| Date range and Top N | **Pass** — Top Sales, Top Products, and Top Customers each returned five rows for 2011-04-10 through 2011-04-15; Top N=1 returned one row. |
+| Per-report rights and server enforcement | **Pass** — a disposable User with only Top Customers saw only that tab; its API returned 200 and all six other report APIs returned 403. The account was removed after testing. |
+| Print and Save as PDF | **Pass (headless browser)** — Print invoked the browser print flow and set the printed timestamp; print media hid the action controls. Save as PDF invoked print, suggested `Top Customers by Sales - 2026-12-07`, and showed the destination instruction. Chromium generated a valid PDF with ten report rows. The native OS print dialog was not tested. |
+| Reconciled totals | **Pass** — with all dates and Top N=1000, Top Customers, Top Products, and Top Sales each reconciled to **$688,935.47**. |
+| Report failures tracked | **Pass** — Product Master List schema failure is added to existing bug #337. |
+
+Screenshots and the generated PDF are saved in the session artifacts. The report issue remains incomplete because Product Master List fails on the isolated migration-created schema; keep it blocked pending the shared schema fix and retest.
+
+## Previous fixture refresh — 2026-12-07
 
 **Branch:** `test/s4-tst-03-report-verification-refresh`, based on latest `main` (`acf67d7`).
 **Environment:** Local placeholder Supabase settings only. No configured remote database was accessed.
