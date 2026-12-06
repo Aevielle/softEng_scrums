@@ -1,41 +1,54 @@
 # S4-TST-03: Report Test Cases
 
-## Status and blocker
+## Status and test environment
 
-This task is blocked pending S4-DEV-04 and S4-DEV-05. The current `main` snapshot has no Reports page, report API routes, or report query/service module to exercise. No report UI, database, or browser tests were run. The report names below are taken from the Sprint 4 module plan; run the expected checks against the approved demo data and the report guide when the features are merged.
+The Reports page, API route, and report service are present on `main`. The report service and API authorization have been tested with isolated mocked database fixtures. Live demo-data/UI checks, account-based permission checks, and browser Print / Save as PDF checks remain **Not run**: `.env.test` targets a non-loopback Supabase project, and this run did not use or modify that project.
 
-Do not seed the configured remote Supabase project or use real employee salary/birth-date data. For Employee Job History, use a test account that has the View Job History right and verify that the server refuses access without it.
+Do not seed the configured remote Supabase project or use real employee salary/birth-date data. Live checks require an isolated database and disposable accounts. For Employee Job History, verify the server refuses access without View Job History and omits salary without View Salary.
 
-**Result key:** Pass | Fail | Not run (feature not available)
+**Run date:** 2026-12-06
+**Result key:** Pass (automated fixture) | Fail | Not run (manual/live case not executed)
 
 ## Run summary
 
 | Test group | Result |
 |---|---|
-| Automated report tests | **Not run** — the report implementation and testable routes are not present on `main`. |
-| Report UI, demo-data, rights, print, and PDF cases | **Not run** — blocked pending S4-DEV-04 and S4-DEV-05. |
+| Report service and API route tests | **Pass** — 2 suites, 18 tests; isolated fixtures, no database writes. |
+| Live demo-data, account/menu, browser UI, Print, and Save as PDF checks | **Not run** — require an isolated test database and disposable accounts/browser session. |
 
 ## Cases
 
 | ID | Scenario and steps | Pass | Fail | Result |
 |---|---|---|---|---|
-| RP-01 | Open Top Customers with the demo data and compare each row/rank and amount with its source sales. | Customers are ranked and amounts match the source transactions and selected filters. | A customer, rank, or amount is missing or incorrect. | Not run |
-| RP-02 | Open Top Products with the demo data and compare each row/rank and amount with its source sale lines. | Products are ranked and quantities/amounts match the source lines and selected filters. | A product, rank, quantity, or amount is missing or incorrect. | Not run |
-| RP-03 | Open All Employees and compare the employee rows with the approved employee fixture. | The report includes the expected employees and fields, with no unrelated records. | Employees are omitted, duplicated, or unauthorized personal fields are exposed. | Not run |
-| RP-04 | Open Top Sales and compare each ranked sale and total with the Sales module. | Sales are ranked consistently and each reported total matches the underlying sale. | Sale ranking or displayed amount is inconsistent with Sales. | Not run |
-| RP-05 | Open Product Master List and compare products, status, and displayed fields with the product fixture. | The expected product records and values are displayed without duplicates. | Product data is incomplete, incorrect, or includes unauthorized records. | Not run |
-| RP-06 | Open Active Employees and compare the result with active employee records. | Only active employees appear and the displayed fields match source records. | An inactive employee appears or an active employee is omitted. | Not run |
-| RP-07 | Open Employee Job History with and without View Job History and compare authorized rows with the test fixture. | Authorized account sees correct history; account without the right is refused by the server, and salary/birth-date data is not leaked. | Unauthorized report data is returned or history values are incorrect. | Not run |
-| RP-08 | For reports with a date-range control, select a range with known boundary records and compare before/within/after rows. | The selected range is applied consistently, including its documented boundary behavior. | Out-of-range rows appear or in-range rows are omitted. | Not run |
-| RP-09 | For Top N reports, compare N=1 and a larger N with the same filtered dataset. | Exactly the requested number of ranked rows is shown when enough data exists; smaller result sets are not padded. | N is ignored, the result count is wrong, or ranking changes unexpectedly. | Not run |
-| RP-10 | Attempt to open every report as a User without its required report right, both through the UI and by direct request to its server route. | UI hides unavailable reports and the server returns 403 for a signed-in user without the right; unauthenticated requests return 401. | Hiding a link is the only protection or unauthorized data is returned. | Not run |
-| RP-11 | Print a report and use Save as PDF with the selected date range/Top N. | Printed/PDF output includes the intended report data and filters, is readable, and has no clipped or unrelated UI content. | Output is blank, clipped, stale, or includes unrelated controls/data. | Not run |
-| RP-12 | Compare overlapping totals across the seven reports and the Sales module using the guide's "Try it" steps. | The same underlying sales reconcile across reports using the documented filters. | Comparable totals disagree or use inconsistent filters/calculations. | Not run |
+| RP-01 | Open Top Customers with the demo data and compare each row/rank and amount with its source sales. | Fixture test confirms customer ranking, inclusive date filters, Top N, and amounts; live demo-data comparison remains needed. | A customer, rank, or amount is missing or incorrect. | Pass (fixture); live demo check not run |
+| RP-02 | Open Top Products with the demo data and compare each row/rank and amount with its source sale lines. | Fixture test confirms product ranking, inclusive date filters, Top N, and amounts; live demo-data comparison remains needed. | A product, rank, quantity, or amount is missing or incorrect. | Pass (fixture); live demo check not run |
+| RP-03 | Open All Employees and compare the employee rows with the approved employee fixture. | Fixture test confirms active and separated employees are represented and deleted records are excluded. | Employees are omitted, duplicated, or unauthorized personal fields are exposed. | Pass (fixture); live UI check not run |
+| RP-04 | Open Top Sales and compare each ranked sale and total with the Sales module. | Fixture test confirms descending sales ranking, date filtering, Top N and displayed totals. | Sale ranking or displayed amount is inconsistent with Sales. | Pass (fixture); live module comparison not run |
+| RP-05 | Open Product Master List and compare products, status, and displayed fields with the product fixture. | Fixture test confirms current-price mapping, empty values, and deleted-product exclusion. | Product data is incomplete, incorrect, or includes unauthorized records. | Pass (fixture); live UI check not run |
+| RP-06 | Open Active Employees and compare the result with active employee records. | Fixture test confirms separated and deleted employees are excluded. | An inactive employee appears or an active employee is omitted. | Pass (fixture); live UI check not run |
+| RP-07 | Open Employee Job History with and without View Job History and compare authorized rows with the test fixture. | Fixture tests confirm the View Job History gate, newest-first order, deleted-row exclusion, and salary omission unless both required rights are present. | Unauthorized report data is returned or history values are incorrect. | Pass (fixture); live account check not run |
+| RP-08 | For reports with a date-range control, select a range with known boundary records and compare before/within/after rows. | Fixture tests confirm inclusive lower/upper bounds and reject impossible or reversed dates server-side. | Out-of-range rows appear or in-range rows are omitted. | Pass (fixture); browser control not run |
+| RP-09 | For Top N reports, compare N=1 and a larger N with the same filtered dataset. | Fixture tests confirm Top N limiting and reject values above the supported maximum. | N is ignored, the result count is wrong, or ranking changes unexpectedly. | Pass (fixture); browser control not run |
+| RP-10 | Attempt to open every report as a User without its required report right, both through the UI and by direct request to its server route. | Service tests refuse each report without its specific right and require View Job History; API tests confirm 401/403 module denial before report data is read. Live account checks remain needed. | Hiding a link is the only protection or unauthorized data is returned. | Pass (automated gates); live UI/account check not run |
+| RP-11 | Print a report and use Save as PDF with the selected date range/Top N. | The page provides Print and Save as PDF actions and print-specific CSS; browser print dialog/PDF appearance still needs manual verification. | Output is blank, clipped, stale, or includes unrelated controls/data. | Not run (browser print/PDF) |
+| RP-12 | Compare overlapping totals across the seven reports and the Sales module using the guide's "Try it" steps. | Fixture tests reconcile Top Customers, Top Products, and Top Sales to the same 350.01 sales total for the selected range. Live demo-data reconciliation remains needed. | Comparable totals disagree or use inconsistent filters/calculations. | Pass (fixture); live demo reconciliation not run |
 
-## Automated coverage
+## Automated coverage and commands
 
-No report-specific automated test is added because the report feature is not present on the current `main` snapshot. Add focused unit/API/browser coverage once S4-DEV-04 and S4-DEV-05 provide report services, routes, and screens; do not treat these blocked cases as passed.
+Added `web/src/test/unit/api/reports/reports.service.test.jsx` and `reports.route.test.jsx`. They exercise all seven report service outputs using isolated fixtures, report-specific rights, salary masking, date-range and Top N validation/filtering, aggregate reconciliation, and the API route's module-level 401/403 gate and no-store response.
+
+From `web/`, with local placeholder settings so no configured remote database is contacted:
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
+.\node_modules\.bin\jest.cmd --runInBand src/test/unit/api/reports
+```
+
+Result: **Pass** — 2 suites, 18 tests.
+
+These are mocked service/route tests, not a substitute for checking the rendered page, actual demo database values, or native browser Print / Save as PDF. No browser screenshots were captured.
 
 ## Bugs
 
-No report defect is recorded: the cases are blocked before execution. After the report features are available, create a separate bug Issue for each observed failure and retest each fix.
+No defect was observed in the automated fixture tests. No bug Issue was created from unrun live/browser cases; create one issue per reproducible failure if those checks find any.
