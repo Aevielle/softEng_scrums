@@ -1,5 +1,34 @@
 # S4-TST-02: Payment and Balance Test Cases
 
+## Latest refresh — 2026-12-06
+
+**Branch:** `test/s4-tst-02-payment-balance-refresh`, based on latest `main` (`d180528`).
+**Environment:** Local-only placeholder Supabase settings. No configured remote test database was accessed.
+
+| Test group | Result |
+|---|---|
+| Payment and sales helper unit tests | **Pass** — 2 suites, 25 tests |
+| PB-01 through PB-09 live UI/API/database cases | **Blocked / not run** — no local Supabase service or seeded accounts; `.env.test` points to a non-loopback target |
+| Product bugs found in executed tests | **None** — all executed tests passed; the live acceptance cases remain unverified |
+
+The S4-DEV-03 payment and S4-DEV-06 balance dependencies are merged. The remaining blocker is an isolated test database and seeded account; the remote `.env.test` target was not used because these scenarios create payments and modify test records. No bug issues were created from the passing helper tests.
+
+Exact command, from `web/`:
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = 'unit-test-placeholder'
+$env:SUPABASE_ANON_KEY = 'unit-test-placeholder'
+.\node_modules\.bin\jest.cmd --runInBand --silent `
+  src/test/unit/api/payments/payments.helpers.test.jsx `
+  src/test/unit/api/sales/sales.helpers.test.jsx
+```
+
+These helper tests cover payment input validation, OR-number generation, payment status filtering, and centavo conversion. They do not prove payment persistence or the sale/customer balance views; PB-01 through PB-09 remain unverified.
+
+## Previous run — 2026-12-04
+
 ## Setup
 
 Run manual cases only against an isolated test database with at least two active sales for one customer, multiple payments, a fully paid sale, and soft-deleted sale/payment records. Use an account with the Sales module; do not write to production or seed the configured remote Supabase project.
