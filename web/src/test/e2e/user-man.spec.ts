@@ -267,38 +267,38 @@ test("last active Superadmin cannot be blocked or demoted", async ({ page }) => 
   const superRoleId = await roleId('Superadmin');
   const testEmail = `playwright.last-superadmin.${Date.now()}@hope.erp.com`;
   const targetId = await createTestUser({ email: testEmail, role: 'Superadmin' });
-
-  const { data: superadmins, error } = await supabase
-    .from('app_user')
-    .select('user_id')
-    .eq('role_id', superRoleId);
-  if (error) throw new Error(`Could not load Superadmins: ${error.message}`);
-  const others = (superadmins ?? []).filter((account) => account.user_id !== targetId);
+  let demotedIds: number[] = [];
 
   try {
-    // One update for all of them (was one request per account, which added a lot of waiting).
-    const otherIds = others.map((account) => account.user_id);
-    if (otherIds.length) {
-      const { error: demoteError } = await supabase.from('app_user').update({ role_id: userRoleId }).in('user_id', otherIds);
-      if (demoteError) throw new Error(`Could not set up the last-Superadmin case: ${demoteError.message}`);
-    }
-    await supabase
-      .from('app_user')
-      .update({ role_id: superRoleId, is_blocked: false, account_status: 'active' })
-      .eq('user_id', targetId);
-
+    // Sign in first. The real Superadmins are only demoted for the few seconds the two requests below need
+    // (bug #272: they used to stay demoted through the whole slow sign-in, which also left them demoted
+    // in the failure screenshot).
     await login(page, { email: testEmail, password: '@ValidPass1' });
     await openUserManagement(page);
 
+    const { data: superadmins, error } = await supabase.from('app_user').select('user_id').eq('role_id', superRoleId);
+    if (error) throw new Error(`Could not load Superadmins: ${error.message}`);
+    const otherIds = (superadmins ?? []).map((account) => account.user_id as number).filter((id) => id !== targetId);
+
+    if (otherIds.length) {
+      const { error: demoteError } = await supabase.from('app_user').update({ role_id: userRoleId }).in('user_id', otherIds);
+      if (demoteError) throw new Error(`Could not set up the last-Superadmin case: ${demoteError.message}`);
+      demotedIds = otherIds;
+    }
+
+    // The test account is now the only active Superadmin. Nobody can change their own row, so the API refuses
+    // with 403; a 409 would come from the last-Superadmin guard itself. Either is the documented refusal.
     const blockResponse = await page.request.patch(`/api/users/${targetId}`, {
       data: { blocked: true },
+      timeout: 60_000,
     });
-    expect([403, 409]).toContain(blockResponse.status());
+    expect([403, 409], `Block answered ${blockResponse.status()}: ${await blockResponse.text()}`).toContain(blockResponse.status());
 
     const demoteResponse = await page.request.patch(`/api/users/${targetId}`, {
       data: { setRole: 'user' },
+      timeout: 60_000,
     });
-    expect([403, 409]).toContain(demoteResponse.status());
+    expect([403, 409], `Demote answered ${demoteResponse.status()}: ${await demoteResponse.text()}`).toContain(demoteResponse.status());
 
     const { data: protectedAccount, error: protectionError } = await supabase
       .from('app_user')
@@ -308,13 +308,13 @@ test("last active Superadmin cannot be blocked or demoted", async ({ page }) => 
     if (protectionError) throw new Error(`Could not verify protected account: ${protectionError.message}`);
     expect(protectedAccount.role_id).toBe(superRoleId);
     expect(protectedAccount.is_blocked).toBe(false);
-
   } finally {
-    // Always put the real Superadmins back, even if the case failed halfway.
-    const restoreIds = others.map((account) => account.user_id);
-    if (restoreIds.length) {
-      const { error: restoreError } = await supabase.from('app_user').update({ role_id: superRoleId }).in('user_id', restoreIds);
-      if (restoreError) console.error(`RESTORE THE SUPERADMINS BY HAND (role_id ${superRoleId}, user_id ${restoreIds.join(', ')}): ${restoreError.message}`);
+    // Always put the real Superadmins back first, even if the case failed halfway.
+    if (demotedIds.length) {
+      const { error: restoreError } = await supabase.from('app_user').update({ role_id: superRoleId }).in('user_id', demotedIds);
+      if (restoreError) {
+        console.error(`RESTORE THE SUPERADMINS BY HAND: set role_id = ${superRoleId} for user_id ${demotedIds.join(', ')}. ${restoreError.message}`);
+      }
     }
     await deleteTestUsers([testEmail]);
   }

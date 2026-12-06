@@ -89,7 +89,7 @@ export default function UsersClient({ initial, requests = [], actor, intro }) {
   }
 
   const toggleBlock = (row) => act(row, { blocked: !row.blocked }, (u) => (u.blocked ? 'User blocked' : 'User unblocked'));
-  const approve = (row) => act(row, { approve: true }, () => 'User approved');
+  const approve = (row) => act(row, { approve: true }, () => 'Account approved');
   const makeAdmin = (row) => act(row, { setRole: 'admin' }, () => 'Now an Admin');
 
   // Decline a pending request: the account is marked Declined and can never sign in.

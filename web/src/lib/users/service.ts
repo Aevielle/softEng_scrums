@@ -314,7 +314,10 @@ export async function approveUser(actor: Actor, id: number) {
   if (actor.role !== 'superadmin') {
     throw new ServiceError(403, 'FORBIDDEN', 'Only a Superadmin can approve accounts.');
   }
-  await getTarget(actor, id);
+  // Bug #270: the up-front lookup was a whole extra database round trip before every approval. The update below
+  // already only touches a row that is still pending, so the lookup now runs only when nothing was updated,
+  // to tell "no such user" (404) from "not pending" (409). The answers are the same as before.
+  if (!Number.isInteger(id)) throw new ServiceError(404, 'NOT_FOUND', 'User not found.');
   const { data, error } = await supabaseAdmin
     .from('app_user')
     .update({ account_status: 'active' })
@@ -326,7 +329,10 @@ export async function approveUser(actor: Actor, id: number) {
     console.error('[users] approve failed:', error.message, error.code);
     throw new ServiceError(500, 'SERVER_ERROR', 'Could not approve the account.');
   }
-  if (!data) throw new ServiceError(409, 'NOT_PENDING', 'This account is not waiting for approval.', 'Not pending');
+  if (!data) {
+    await getTarget(actor, id); // throws 404 when the account does not exist
+    throw new ServiceError(409, 'NOT_PENDING', 'This account is not waiting for approval.', 'Not pending');
+  }
   const approved = toRow(data as unknown as DbRow);
   // Same starting point as an account an Admin creates: Customers, Products and Sales on, Human Resources off.
   if (approved.role === 'user') await grantDefaultRights(actor.id, approved.id);
@@ -340,15 +346,15 @@ export async function setRole(actor: Actor, id: number, rawRole: unknown) {
   }
   const role = parseRole(rawRole);
   if (!role) throw new ServiceError(400, 'INVALID', 'Choose a valid role.', 'Wrong Role', ['role']);
-  const target = await getTarget(actor, id);
+  // Bug #271: the account lookup and the role lookup do not depend on each other, so they run together.
+  // The account result is still checked first, so a missing or forbidden account answers 404 / 403 as before.
+  const [targetResult, roleLookup] = await Promise.allSettled([getTarget(actor, id), roleIdFor(role)]);
+  if (targetResult.status === 'rejected') throw targetResult.reason;
+  const target = targetResult.value;
   if (!canManage({ id: actor.id, role: actor.role }, target)) {
     throw new ServiceError(403, 'FORBIDDEN', 'You do not have rights to change this account.');
   }
-  const [lastCheck, roleLookup] = await Promise.allSettled([
-    role !== 'superadmin' ? assertNotLastSuperadmin(target) : Promise.resolve(),
-    roleIdFor(role),
-  ]);
-  if (lastCheck.status === 'rejected') throw lastCheck.reason;
+  if (role !== 'superadmin') await assertNotLastSuperadmin(target);
   if (roleLookup.status === 'rejected') throw roleLookup.reason;
   const { data, error } = await supabaseAdmin
     .from('app_user')
