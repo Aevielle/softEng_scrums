@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { getSettings } from '@/lib/settings/service';
 import { NextResponse } from 'next/server';
 import { getCurrentUser, type CurrentUser, type ModuleKey } from '@/lib/auth/permissions';
 
@@ -34,6 +36,17 @@ export async function authorizeApi(key?: ModuleKey): Promise<ApiResult> {
     return {
       ok: false,
       response: NextResponse.json({ code: 'FORBIDDEN', message: 'You do not have rights for this action.' }, { status: 403 }),
+    };
+  }
+  // System Settings > "Demo: make saves fail": every write is refused with the normal error message.
+  // Settings itself and sign in stay reachable, so the switch can always be turned off again.
+  if (key !== 'settings' && (await headers()).get('x-hope-write') === '1' && (await getSettings()).fail) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { code: 'SERVER_ERROR', title: 'Couldn’t save', message: 'Something went wrong on our side. Your changes were not saved. Please try again in a moment.' },
+        { status: 500 }
+      ),
     };
   }
   return { ok: true, user };

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { validatePassword } from "@/lib/auth/password";
 import { sendRegistrationEmail } from "@/lib/auth/mailer";
+import { getSettings } from "@/lib/settings/service";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -14,6 +15,10 @@ const reply = (ok: boolean, message: string, status: number, extra: Record<strin
 
 export async function POST(request: Request) {
   try {
+    if (!(await getSettings()).reg) {
+      return reply(false, "Registration is closed. Ask a Superadmin to open registration.", 403);
+    }
+
     let body: Record<string, unknown>;
     try {
       body = await request.json();

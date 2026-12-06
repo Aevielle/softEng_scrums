@@ -4,6 +4,7 @@ import { createSession } from '@/lib/auth/session';
 import { createOAuthClient } from '@/lib/supabase/oauth';
 import { siteOrigin } from '@/lib/auth/origin';
 import { decide } from '@/lib/auth/oauthDecision';
+import { getSettings } from '@/lib/settings/service';
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -52,6 +53,7 @@ export async function GET(req: Request) {
     if (outcome.kind === 'pending') return back('pending');
 
     if (outcome.kind === 'create') {
+      if (!(await getSettings()).reg) return back('closed');
       const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
       const full = String(meta.full_name ?? meta.name ?? '').trim();
       const parts = full.split(/\s+/).filter(Boolean);

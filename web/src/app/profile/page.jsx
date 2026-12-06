@@ -14,7 +14,7 @@ export default async function ProfilePage() {
   // Demo sessions have no app_user row: show the page, but nothing can be saved or sent.
   const demo = user.id === null;
   const [me, requests, access] = demo
-    ? [{ firstName: user.firstName, lastName: '', email: user.email }, [], []]
+    ? [{ firstName: user.firstName, lastName: '', email: user.email }, [], user.role === 'user' ? await accessOptionsFor(null) : []]
     : await Promise.all([
         getOwnProfile(user.id),
         listMine(user.id),

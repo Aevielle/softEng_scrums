@@ -24,9 +24,16 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL(session.mustChange ? '/set-password' : '/dashboard', req.url));
   }
 
+  // API writes are tagged so authorizeApi can honour System Settings > "Demo: make saves fail"
+  if (pathname.startsWith('/api/')) {
+    const h = new Headers(req.headers);
+    h.set('x-hope-write', ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? '0' : '1');
+    return NextResponse.next({ request: { headers: h } });
+  }
+
   const res = NextResponse.next();
   res.headers.set('Cache-Control', 'no-store'); // back button can't show the page after logout
   return res;
 }
 
-export const config = { matcher: ['/dashboard/:path*', '/set-password', '/login'] };
+export const config = { matcher: ['/dashboard/:path*', '/set-password', '/login', '/api/:path*'] };

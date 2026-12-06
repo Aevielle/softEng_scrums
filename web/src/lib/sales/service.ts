@@ -1,3 +1,4 @@
+import { listsAreEmpty } from '@/lib/settings/service';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { CurrentUser } from '@/lib/auth/permissions';
 import { hasRight } from '@/lib/auth/rights';
@@ -117,6 +118,7 @@ async function oneRow(actor: Actor, r: DbSale): Promise<SaleRow> {
  *  - User: Active sales only, and the Status / Stamp fields are not even selected.
  */
 export async function listSales(actor: Actor): Promise<SaleRow[]> {
+  if (await listsAreEmpty()) return []; // System Settings: "Demo: show empty lists"
   const isAdmin = actor.role !== 'user';
 
   let q = supabaseAdmin.from('sales').select(isAdmin ? SELECT : 'transno, salesdate, custno, empno');

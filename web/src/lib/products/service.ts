@@ -1,3 +1,4 @@
+import { listsAreEmpty } from '@/lib/settings/service';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { makeStamp } from '@/lib/stamp';
 import { today } from './common';
@@ -18,6 +19,7 @@ async function withPrices<T extends { prodcode: string }>(rows: T[]) {
 }
 
 export async function listProducts(actor: Actor): Promise<ProductRow[]> {
+  if (await listsAreEmpty()) return []; // System Settings: "Demo: show empty lists"
   const isAdmin = actor.role !== 'user';
 
   if (isAdmin) {
