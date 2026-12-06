@@ -87,7 +87,7 @@ async function login(page: import('@playwright/test').Page, account: { email: st
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Email').fill(account.email);
   await page.locator('#loginPassword').fill(account.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Sign in to Hope ERP' }).getByRole('button', { name: 'Sign in', exact: true }).click();
 
   const verification = page.getByRole('heading', { name: 'Verify your identity' });
   await Promise.race([
@@ -111,7 +111,7 @@ async function login(page: import('@playwright/test').Page, account: { email: st
 }
 
 test.describe('Customers E2E & API Specification (S2-TST-01)', () => {
-  test.describe.configure({ mode: 'serial', timeout: 60_000 });
+  test.describe.configure({ mode: 'default', timeout: 60_000 });
 
   test.beforeAll(async () => {
     await cleanupThrowawayCustomers();
@@ -247,7 +247,13 @@ test.describe('Customers E2E & API Specification (S2-TST-01)', () => {
       await dialog.locator('#cf-address').fill('123 Test Street, Suite 400');
       await dialog.locator('#cf-terms').selectOption('COD');
 
-      await dialog.getByRole('button', { name: 'Save customer', exact: true }).click();
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (r) => new URL(r.url()).pathname === '/api/customers' && r.request().method() === 'POST'
+        ),
+        dialog.getByRole('button', { name: 'Save customer', exact: true }).click(),
+      ]);
+      expect(response.status(), await response.text()).toBe(201);
 
       // Verify success notification and row appears in table
       await expect(page.getByText(/Customer .* added\./i)).toBeVisible();

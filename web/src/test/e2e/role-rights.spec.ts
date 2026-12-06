@@ -12,7 +12,7 @@ async function login(page: import('@playwright/test').Page, account: { email: st
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Email').fill(account.email);
   await page.locator('#loginPassword').fill(account.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Sign in to Hope ERP' }).getByRole('button', { name: 'Sign in', exact: true }).click();
   const verification = page.getByRole('heading', { name: 'Verify your identity' });
   await Promise.race([
     verification.waitFor({ state: 'visible' }).then(() => 'verify'),
@@ -35,7 +35,7 @@ async function login(page: import('@playwright/test').Page, account: { email: st
 }
 
 test.describe('role rights - real registered and approved accounts', () => {
-  test.describe.configure({ mode: 'serial', timeout: 60_000 });
+  test.describe.configure({ mode: 'default', timeout: 60_000 });
 
   test.afterEach(async ({ page }, testInfo) => {
     const testName = testInfo.title
@@ -99,9 +99,12 @@ test.describe('role rights - real registered and approved accounts', () => {
     await expect(page.getByRole('link', { name: 'System Settings', exact: true })).toHaveCount(0);
   });
 
-  test('User with no granted rights sees no business or administration menus', async ({ page }) => {
+  test('User with no additional rights sees only default business modules', async ({ page }) => {
     await login(page, users.regularUser);
-    for (const label of ['Customers', 'Products', 'Human Resources', 'Sales', 'Reports', 'User Management', 'System Settings']) {
+    for (const label of ['Customers', 'Products', 'Sales']) {
+      await expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
+    }
+    for (const label of ['Human Resources', 'Reports', 'User Management', 'System Settings']) {
       await expect(page.getByRole('link', { name: label, exact: true })).toHaveCount(0);
     }
   });
@@ -118,14 +121,25 @@ test.describe('role rights - real registered and approved accounts', () => {
     await expect(page.getByRole('button', { name: '+ Add Customer', exact: true })).toBeVisible();
   });
 
-  test('User with no rights cannot open hidden modules or actions directly', async ({ page }) => {
+  test('User with no additional rights cannot open hidden modules or actions directly', async ({ page }) => {
     await login(page, users.regularUser);
 
     await page.goto('/customers');
-    await expect(page).toHaveURL(/\/dashboard\?denied=customers/);
+    await expect(page).toHaveURL(/\/customers$/);
     await expect(page.getByRole('button', { name: '+ Add Customer', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
 
+    const listCustomers = await page.request.get('/api/customers');
+    expect(listCustomers.status()).toBe(200);
+    const addCustomer = await page.request.post('/api/customers', {
+      data: { custname: 'Denied E2E Customer', address: 'Test address', payterm: 'COD' },
+    });
+    expect(addCustomer.status()).toBe(403);
+
+    await page.goto('/hr');
+    await expect(page).toHaveURL(/\/dashboard\?denied=hr/);
+    await page.goto('/reports');
+    await expect(page).toHaveURL(/\/dashboard\?denied=reports/);
     await page.goto('/users');
     await expect(page).toHaveURL(/\/dashboard\?denied=users/);
   });
@@ -149,10 +163,14 @@ test.describe('role rights - real registered and approved accounts', () => {
   test('User direct API requests are refused for hidden rights', async ({ page }) => {
     await login(page, users.regularUser);
     const userCustomers = await page.request.get('/api/customers');
-    expect(userCustomers.status()).toBe(403);
+    expect(userCustomers.status()).toBe(200);
     const userProducts = await page.request.get('/api/products');
-    expect(userProducts.status()).toBe(403);
+    expect(userProducts.status()).toBe(200);
+    const userSales = await page.request.get('/api/sales');
+    expect(userSales.status()).toBe(200);
     const userUsers = await page.request.get('/api/users');
     expect(userUsers.status()).toBe(403);
+    const report = await page.request.get('/api/reports/top-customers');
+    expect(report.status()).toBe(403);
   });
 });

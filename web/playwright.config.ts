@@ -19,7 +19,7 @@ export default defineConfig({
 
   use: {
     baseURL,
-    headless: false,
+    headless: process.env.PLAYWRIGHT_HEADLESS === 'true',
     trace: 'on-first-retry',
     actionTimeout: 20_000,
     navigationTimeout: 60_000,

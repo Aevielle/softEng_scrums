@@ -1,81 +1,74 @@
 # S4-TST-05: Full Regression Report
 
-## Scope and status
+## Scope and environment
 
-This is a safe, automated unit-regression rerun across the current Sprint 1–4 code on `main`, plus the isolated sales/payment helper tests from the separate S4-TST-01 and S4-TST-02 branches. It is **not a complete Sprint 1–4 sign-off**: manual, database integration, and browser E2E cases were not run, and the Reports feature is not present on the current `main` snapshot.
+The automated Sprint 1–4 regression was rerun on branch `test/s4-tst-05-headless-regression`, based on `main` at `bbbbbda`. Unit and integration suites ran directly with Jest; browser tests ran headlessly against the isolated backend configured in `web/.env.test-database`. The original `web/.env.test` was used only for the read-only login-test subset. No Docker was used, and no secret values are recorded here.
 
-No seeder or `npm test` pretest hook was run. Jest used local placeholder Supabase settings (`http://127.0.0.1:54321` and a placeholder service key), so it did not use the configured remote Supabase project.
+The E2E suite temporarily disabled verification on the isolated backend because its email provider is unavailable. Verification was restored to `true` after the run. The report records automated checks only; it is not a full manual sign-off or completion of the registration-to-report journey.
 
 ## Results
 
 | Test group | Result |
 |---|---|
-| Current `main` unit tests, excluding dashboard and login suites that require a running local Supabase service | **Pass** — 29 suites, 388 tests |
-| Full current `main` unit run | **Fail / environment blocked** — 29 suites passed; 2 suites failed with 8 timeouts/errors because local Supabase was not running (`dashboard.test.jsx`, `auth/login.test.jsx`); 388 tests passed, 8 failed |
-| Customer balance regression tests | **Pass** — 3 suites, 37 tests after updating mocks/fixtures for the S4 customer-balance view and required balance field |
-| S4-TST-01 sales helper tests on its separate branch | **Pass** — 1 suite, 12 tests |
-| S4-TST-02 payment helper tests on its separate branch | **Pass** — 1 suite, 13 tests |
-| Manual test cases and database integration across Sprints 1–4 | **Not run** — require approved, isolated test accounts/data; no remote data was changed |
-| Browser E2E from registration through reports | **Not run / blocked** — see [S4-TST-04 End-to-end test run record](./S4-TST-04%20End-to-end%20test%20run%20record.md) |
-| Sprint 4 report checks | **Not run / blocked** — report pages, API routes, and query services are absent from current `main`; see [S4-TST-03 Report test cases](./S4-TST-03%20Report%20test%20cases.md) |
+| Unit tests | **Pass** — 37 suites, 471 tests |
+| Integration tests | **Fail** — 4 suites passed, 1 failed; 8 tests passed, 1 failed. Registration failed because case-insensitive role lookup matches duplicate `User`/`USER` rows; tracked in #341. |
+| Headless Playwright E2E | **Fail** — 20 passed, 2 failed, 0 skipped (22 total). Failures are tracked in #343 and #344. |
+| Original `.env.test` login subset | **Pass** — 5 tests, read-only; no writes or deletes were performed. |
+| Full registration-to-report journey | **Not completed** — registration and report access could not be connected into one successful flow; see #341 and the E2E failures. |
+| Manual test matrix across Sprints 1–4 | **Not run** — this rerun covers automated unit, integration, and browser suites, not every manual test case. |
+
+### Headless browser outcomes
+
+| Area | Result |
+|---|---|
+| Customer authorization, list, status, and filtering | **Pass** |
+| Customer form validation and creation | **Fail** — `POST /api/customers` returned HTTP 500 because `customer.stamp` is `timestamp with time zone`, while the application writes a text audit stamp; #344. |
+| Login success and invalid-password handling | **Pass** |
+| Role menus, rights buttons, hidden-page access, and direct APIs | **Pass, except:** a User's `GET /api/products` returned HTTP 500 because `pricehist.stamp` is absent from the migration-created database; #343. |
+| User Management add, edit, approve, role change, Admin restrictions, last-Superadmin guard | **Pass** |
+
+Screenshots from the headless run are saved under `web/src/test/e2e/screenshots/`, including [customer creation failure](../../web/src/test/e2e/screenshots/CUS-13-CUS-14-add-customer-fail-2026-12-06.png) and [User product API failure](../../web/src/test/e2e/screenshots/user-direct-api-requests-are-refused-for-hidden-rights-failed-2026-12-06.png).
 
 ## Commands and exact results
 
-From the repository root, the complete unit run was:
+From `web/`, with non-secret test settings loaded from the relevant environment:
 
 ```powershell
-Set-Location 'web'
-$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
-$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
 .\node_modules\.bin\jest.cmd --runInBand src/test/unit
 ```
 
-Result: **Fail / environment blocked** — 2 suites failed, 29 passed; 8 tests failed, 388 passed, 396 total. `dashboard/dashboard.test.jsx` and `auth/login.test.jsx` attempted database-backed behavior and timed out or received a fetch failure because no local Supabase service was running.
-
-The offline-capable regression rerun used:
+Result: **Pass** — 37 suites, 471 tests.
 
 ```powershell
-Set-Location 'web'
-$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
-$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
-.\node_modules\.bin\jest.cmd --runInBand src/test/unit --testPathIgnorePatterns dashboard.test.jsx login.test.jsx
+.\node_modules\.bin\jest.cmd --runInBand src/test/integration
 ```
 
-Result: **Pass** — 29 suites, 388 tests.
+Result: **Fail** — 4 suites passed, 1 failed; 8 tests passed, 1 failed. The failed registration integration case returned PGRST116 because the role lookup matched duplicate case-variant User roles (#341).
 
-The customer balance suites were verified directly after correcting fixtures for the S4 balance fields:
+With the isolated `web/.env.test-database` values loaded into the process and `PLAYWRIGHT_HEADLESS=true`:
 
 ```powershell
-Set-Location 'web'
-$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
-$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
-.\node_modules\.bin\jest.cmd --runInBand src/test/unit/api/customers/customers.filter.test.jsx src/test/unit/api/customers/customers.service.test.jsx src/test/unit/api/customers/customers.delete-restore.test.jsx
+$env:BASE_URL = 'http://127.0.0.1:3000'
+.\node_modules\.bin\playwright.cmd test --workers=1
 ```
 
-Result: **Pass** — 3 suites, 37 tests.
+Result: **Fail** — 20 passed, 2 failed, 0 skipped (22 total). The two failures are described above and tracked in #343 and #344.
 
-The separate Sprint 4 helper-test commands and results are:
+The read-only login subset against the original `web/.env.test` configuration:
 
 ```powershell
-Set-Location 'web'
-.\node_modules\.bin\jest.cmd --runInBand src/test/unit/api/sales/sales.helpers.test.jsx
+.\node_modules\.bin\jest.cmd --runInBand src/test/unit/auth/login.test.jsx
 ```
 
-Result: **Pass** — 1 suite, 12 tests.
+Result: **Pass** — 5 tests. The suite was run without any write or delete operation against that project.
 
-```powershell
-Set-Location 'web'
-.\node_modules\.bin\jest.cmd --runInBand src/test/unit/api/payments/payments.helpers.test.jsx
-```
+## Failures and outstanding work
 
-Result: **Pass** — 1 suite, 13 tests.
-
-## Failures and outstanding bugs
-
-The first full run exposed outdated customer unit-test fixtures: the S4 customer-balance change requires a `balance` value in filter rows and a `v_customer_payment_balances` response in service mocks. The fixtures/mocks were updated in this regression branch, and all 29 offline-capable suites now pass. This was a test-fixture mismatch, not a verified product failure.
-
-No new product bug was confirmed by this run. The two remaining failing suites need a local Supabase test service and must be rerun before the full suite can pass. Existing open bug issues verified during this regression are #268, #269, #270, #271, #272, and #299; none was retested by this automated unit run.
+- #341 — registration fails when the case-insensitive role lookup matches both `User` and `USER`.
+- #343 — product listing and Product Master List fail because `pricehist.stamp` is missing from the migration-created schema.
+- #344 — customer creation fails because the application audit text is incompatible with the `customer.stamp` timestamp type.
+- The complete manual Sprint 1–4 test matrix and full registration-to-report flow remain unverified. Do not treat this report as final test sign-off.
 
 ## Summary
 
-The 29 offline-capable unit suites passed, including customer balance regression and the separately verified S4 sales/payment helper tests. The full regression acceptance criterion is still **incomplete**: eight database-dependent unit tests, manual cases, database integration, browser E2E, and reports remain unverified. Do not treat this report as final presentation sign-off.
+The automated regression completed with 37/37 unit suites passing, 4/5 integration suites passing, and 20/22 headless browser tests passing. All three confirmed failures are linked to bug issues (#341, #343, #344). The full manual and end-to-end acceptance criteria remain incomplete.
