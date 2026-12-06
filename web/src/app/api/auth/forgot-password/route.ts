@@ -1,112 +1,126 @@
-import { NextResponse, after } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase/admin';
-import { newToken, hashToken, RESET_TTL_MIN } from '@/lib/auth/reset';
-import { sendResetEmail } from '@/lib/auth/mailer';
-import { siteOrigin } from '@/lib/auth/origin';
+import nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 
-const GENERIC = 'If that email is registered, we sent a secure reset link. Check your inbox.';
+let transporter: Transporter | null = null;
 
-const sent = () => NextResponse.json({ message: GENERIC, expiresIn: RESET_TTL_MIN * 60 });
+// Gmail only: an app password, or OAuth2 when the three GMAIL_* OAuth values are set
+function settings() {
+  const user = process.env.GMAIL_USER?.trim();
+  if (!user) throw new Error('GMAIL_USER is missing in .env.local');
 
-const serverError = () =>
-  NextResponse.json(
-    { code: 'SERVER', title: 'Server Error', message: 'Something went wrong on our side. Please try again.' },
-    { status: 500 }
-  );
+  const clientId = process.env.GMAIL_CLIENT_ID?.trim();
+  const clientSecret = process.env.GMAIL_CLIENT_SECRET?.trim();
+  const refreshToken = process.env.GMAIL_REFRESH_TOKEN?.trim();
+  const appPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json().catch(() => ({}));
-    const email = String(body.email ?? '').trim().toLowerCase();
-
-    if (!email) {
-      return NextResponse.json(
-        { code: 'EMPTY', title: 'Empty Field', message: 'Please fill out the forms.' }, { status: 400 });
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json(
-        { code: 'FORMAT', title: 'Wrong Email', message: 'Enter valid email address.' }, { status: 400 });
-    }
-
-    // Case-insensitive; "_" and "%" are escaped so they can't act as wildcards
-    const pattern = email.replace(/[\\%_]/g, '\\$&');
-
-    const { data: user, error: lookupError } = await supabaseAdmin
-      .from('app_user')
-      .select('user_id, first_name, email, is_blocked, account_status')
-      .ilike('email', pattern)
-      .limit(1)
-      .maybeSingle();
-
-    // A failed lookup is a server problem, not "no such account"
-    if (lookupError) {
-      console.error('[forgot-password] user lookup failed:', lookupError.message, lookupError.code);
-      return serverError();
-    }
-
-    // Unknown, blocked or not-yet-approved account: send nothing, answer the same way
-    if (!user || user.is_blocked || user.account_status !== 'active') {
-      console.log(
-        '[forgot-password] no email sent for', email,
-        user ? `(status: ${user.account_status}, blocked: ${user.is_blocked})` : '(no such account)'
-      );
-      return sent();
-    }
-
-    // A new request cancels any older unused links for this user
-    const { error: cancelError } = await supabaseAdmin
-      .from('password_reset_tokens')
-      .update({ is_used: true })
-      .eq('user_id', user.user_id)
-      .eq('is_used', false);
-
-    if (cancelError) {
-      console.error('[forgot-password] could not cancel old links:', cancelError.message, cancelError.code);
-      return serverError();
-    }
-
-    const token = newToken();
-    const { error: insertError } = await supabaseAdmin.from('password_reset_tokens').insert({
-      user_id: user.user_id,
-      token_hash: hashToken(token),
-      expires_at: new Date(Date.now() + RESET_TTL_MIN * 60_000).toISOString(),
-      is_used: false,
-    });
-
-    if (insertError) {
-      console.error('[forgot-password] token insert failed:', insertError.message, insertError.code);
-      return serverError();
-    }
-
-    const link = `${siteOrigin(req)}/reset-password?token=${token}`;
-    const deliver = () => sendResetEmail(user.email, user.first_name || 'there', link, RESET_TTL_MIN);
-
-    if (process.env.NODE_ENV === 'development') {
-      // While developing, show a mail problem right away
-      try {
-        await deliver();
-      } catch (err) {
-        console.error('[forgot-password] email failed:', err);
-        const reason = err instanceof Error ? err.message : String(err);
-        return NextResponse.json(
-          { code: 'EMAIL', title: 'Email not sent', message: `Email failed: ${reason}` },
-          { status: 502 }
-        );
-      }
-    } else {
-      // Production: after the response, so response time doesn't reveal anything
-      after(async () => {
-        try {
-          await deliver();
-        } catch (err) {
-          console.error('[forgot-password] email failed:', err);
-        }
-      });
-    }
-
-    return sent();
-  } catch (err) {
-    console.error('[forgot-password] unexpected error:', err);
-    return serverError();
+  if (clientId && clientSecret && refreshToken) {
+    return { user, auth: { type: 'OAuth2' as const, user, clientId, clientSecret, refreshToken } };
   }
+  if (appPassword) {
+    return { user, auth: { user, pass: appPassword } };
+  }
+
+  throw new Error(
+    'Set GMAIL_APP_PASSWORD (or GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN) in .env.local'
+  );
+}
+
+function getTransporter() {
+  const s = settings();
+  // Timeouts so a blocked network can never hang a request; the transporter is rebuilt after a failure.
+  transporter ??= nodemailer.createTransport({
+    service: 'gmail',
+    auth: s.auth,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  return transporter;
+}
+
+const esc = (v: string) =>
+  v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+const appUrl = () => (process.env.APP_URL ?? '').trim().replace(/\/$/, '');
+
+function layout(title: string, bodyHtml: string, button?: { label: string; href: string }) {
+  const btn = button
+    ? `<p><a href="${button.href}" style="display:inline-block;padding:12px 20px;background:#2858d1;color:#fff;` +
+      `border-radius:8px;text-decoration:none;font-weight:bold">${esc(button.label)}</a></p>` +
+      `<p style="color:#666;font-size:12px">If the button doesn't work, paste this into your browser:<br>${button.href}</p>`
+    : '';
+  return `<div style="font-family:Arial,sans-serif;max-width:480px"><h2>${esc(title)}</h2>${bodyHtml}${btn}</div>`;
+}
+
+async function deliver(to: string, subject: string, text: string, html: string) {
+  const t = getTransporter();
+  const { user } = settings();
+
+  let info;
+  try {
+    info = await t.sendMail({ from: `"Hope, Inc. ERP" <${user}>`, to, subject, text, html });
+  } catch (e) {
+    transporter = null; // a bad connection or expired token must not stick around
+    throw e;
+  }
+
+  if (!info.accepted?.length) {
+    throw new Error(`Mail server rejected the recipient: ${JSON.stringify(info.rejected)}`);
+  }
+  console.log('[mail] sent to', info.accepted.join(', '), 'id:', info.messageId);
+}
+
+export async function sendResetEmail(to: string, name: string, link: string, minutes: number) {
+  await deliver(
+    to,
+    'Reset your Hope, Inc. ERP password',
+    `Hi ${name},\n\nUse this link to set a new password. It expires in ${minutes} minutes and works once:\n${link}\n\n` +
+      `If you didn't ask for this, you can ignore this email.`,
+    layout(
+      'Reset your password',
+      `<p>Hi ${esc(name)},</p><p>Use the button below to set a new password. The link expires in ` +
+        `<b>${minutes} minutes</b> and works once.</p>` +
+        `<p style="color:#666;font-size:12px">If you didn't ask for this, you can ignore this email.</p>`,
+      { label: 'Set a new password', href: link }
+    )
+  );
+}
+
+export async function sendRegistrationEmail(to: string, name: string, needsApproval: boolean) {
+  const next = needsApproval
+    ? 'Your account is now waiting for approval by an Admin. You can sign in once it is approved.'
+    : 'Your account is ready. You can sign in now.';
+
+  await deliver(
+    to,
+    'We received your Hope, Inc. ERP registration',
+    `Hi ${name},\n\nThanks for registering for Hope, Inc. ERP.\n\n` +
+      `Email: ${to}\nRole: User\n\n${next}\n\nIf you didn't register, you can ignore this email.`,
+    layout(
+      'Thanks for registering',
+      `<p>Hi ${esc(name)},</p><p>We received your registration for Hope, Inc. ERP.</p>` +
+        `<table style="border-collapse:collapse;margin:12px 0">` +
+        `<tr><td style="padding:4px 16px 4px 0;color:#666">Email</td><td><b>${esc(to)}</b></td></tr>` +
+        `<tr><td style="padding:4px 16px 4px 0;color:#666">Role</td><td><b>User</b></td></tr>` +
+        `<tr><td style="padding:4px 16px 4px 0;color:#666">Status</td>` +
+        `<td><b>${needsApproval ? 'Waiting for approval' : 'Active'}</b></td></tr></table>` +
+        `<p>${esc(next)}</p>` +
+        `<p style="color:#666;font-size:12px">If you didn't register, you can ignore this email.</p>`
+    )
+  );
+}
+
+export async function sendApprovedEmail(to: string, name: string) {
+  const url = appUrl();
+
+  await deliver(
+    to,
+    'Your Hope, Inc. ERP account is approved',
+    `Hi ${name},\n\nYour account has been approved. You can now sign in${url ? `:\n${url}` : '.'}`,
+    layout(
+      'Your account is approved',
+      `<p>Hi ${esc(name)},</p><p>Your account has been approved. You can now sign in.</p>`,
+      url ? { label: 'Go to Hope, Inc. ERP', href: url } : undefined
+    )
+  );
 }
