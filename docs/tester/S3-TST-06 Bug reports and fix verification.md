@@ -1,5 +1,38 @@
 # S3-TST-06: Bug Reports and Fix Verification
 
+## Latest verification refresh — 2026-12-06
+
+**Branch:** `test/s3-tst-06-bug-verification-refresh`, based on latest `main` (`d180528`).
+**Environment:** Local-only placeholder Supabase settings. No configured remote test database was accessed.
+
+| Test group | Result |
+|---|---|
+| Sprint 3 HR helper, service, and mocked permission suites | **Pass** — 5 suites, 96 tests |
+| Future-effective job-history current-row behavior | **Fail** — reproduced at the helper level; tracked by existing bug #299 |
+| Live database, API, and UI cases from S3-TST-01 through S3-TST-04 | **Blocked / not run** — no local Supabase service or seeded test accounts; the configured `.env.test` target is non-loopback |
+| Merged bug fixes retested | **None** — no fix for #299 has merged; it remains open |
+
+The five passing suites were `departments-jobs.test.jsx`, `employees.test.jsx`, `jobhistory.test.jsx`, `jobhistory.service.test.jsx`, and `hr-per-right-permissions.test.jsx`. Exact command, from `web/`:
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = 'unit-test-placeholder'
+$env:SUPABASE_ANON_KEY = 'unit-test-placeholder'
+.\node_modules\.bin\jest.cmd --runInBand --silent `
+  src/test/unit/api/hr/departments-jobs.test.jsx `
+  src/test/unit/api/hr/employees.test.jsx `
+  src/test/unit/api/hr/jobhistory.test.jsx `
+  src/test/unit/api/hr/jobhistory.service.test.jsx `
+  src/test/unit/api/hr/hr-per-right-permissions.test.jsx
+```
+
+The passing suites do not cover the future-effective-date defect. A direct check of `currentEffdate()` with active rows dated `2020-01-01` and `9999-12-31` returned `9999-12-31` as current, confirming the behavior in #299. The profile timeline also marks the newest effective date as current without filtering future dates. Bug #299 already has the `bug` label and contains reproduction steps, expected behavior, and observed behavior; it remains open pending a fix and live database/UI verification. No other product bug was found in the executed suites.
+
+Live account, database-write, UI, and endpoint cases remain unrun because `127.0.0.1:54321` is unavailable. The configured `.env.test` project is non-loopback, and the HR cases create or modify employees, job histories, salary values, and permissions; it was not used. No bug was closed without a merged fix and retest.
+
+## Previous run — 2026-12-04
+
 **Run date:** 2026-12-04
 **Scope:** Sprint 3 Human Resources tests and any fix follow-up observed during this run.
 
