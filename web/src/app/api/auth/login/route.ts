@@ -71,12 +71,22 @@ export async function POST(req: Request) {
     }
 
     // Checked only after the password is correct, so status isn't leaked to strangers
+    // A declined sign-up request is Pending + Blocked when the database has no 'declined' status, so check it first.
+    if (user.account_status === 'declined' || (user.account_status === 'pending' && user.is_blocked)) {
+      return fail('DECLINED', 'Your account request was declined. Please contact your administrator.', 403);
+    }
+
     if (user.is_blocked) {
       return fail('BLOCKED', 'Your account is blocked. Please contact your administrator.', 403);
     }
 
     if (user.account_status === 'pending') {
       return fail('PENDING', 'Your account is waiting for Superadmin approval.', 403);
+    }
+
+    // Any other status (for example a stray one) must not get a session either.
+    if (user.account_status !== 'active') {
+      return fail('INACTIVE', 'Your account is not active. Please contact your administrator.', 403);
     }
 
     const roleObj = Array.isArray(user.role) ? user.role[0] : user.role;

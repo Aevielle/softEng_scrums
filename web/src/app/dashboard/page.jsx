@@ -22,7 +22,7 @@ import { countProducts } from '@/lib/products/service';
 // Open Orders and Revenue stay sample numbers until the sales module feeds them.
 const SAMPLE_STATS = [
   { label: 'Open Orders', value: '94', note: '↑ 8% vs last week' },
-  { label: 'Revenue (MTD)', value: '₱84.2k', note: '↑ 18% vs last month' },
+  { label: 'Revenue (MTD)', value: '$84.2k', note: '↑ 18% vs last month' },
 ];
 
 // Quick Actions subtitles that are still sample text (customers and products are real, see below)

@@ -21,6 +21,23 @@ export default function TopBar({ title, role, roleLabel, firstName, email, showD
   const [del, setDel] = useState(null); // { id } = one notification, { all: true } = every one, null = no pop-up
   const [viewAll, setViewAll] = useState(false);
   const toolsRef = useRef(null);
+  const [photo, setPhoto] = useState(''); // profile photo picked on My Profile, kept in this browser per account
+
+  // Shows the photo on load, and the moment My Profile changes or removes it (it sends a 'hope-photo' event).
+  useEffect(() => {
+    try {
+      setPhoto(localStorage.getItem(`hope_photo:${email}`) || '');
+    } catch {}
+    const onPhoto = (e) => {
+      if (e.detail?.email === email) setPhoto(e.detail.photo || '');
+    };
+    window.addEventListener('hope-photo', onPhoto);
+    return () => window.removeEventListener('hope-photo', onPhoto);
+  }, [email]);
+
+  const avatarImg = (
+    <img src={photo} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
+  );
 
   useEffect(() => {
     const tick = () => {
@@ -186,13 +203,13 @@ export default function TopBar({ title, role, roleLabel, firstName, email, showD
             aria-label="Profile menu"
             aria-expanded={menu === 'prof'}
           >
-            <span className={styles.av}><Icon name="user" /></span>
+            <span className={styles.av}>{photo ? avatarImg : <Icon name="user" />}</span>
           </button>
 
           {menu === 'prof' && (
             <div className={styles.pop}>
               <div className={styles.popUser}>
-                <span className={`${styles.av} ${styles.avXl}`}><Icon name="user" size={36} /></span>
+                <span className={`${styles.av} ${styles.avXl}`}>{photo ? avatarImg : <Icon name="user" size={36} />}</span>
                 <b>{firstName}</b>
                 <span className={`${styles.roleBadge} ${styles[role]}`}>{roleLabel}</span>
                 <span className={styles.stamp}>{email}</span>

@@ -11,9 +11,8 @@ export async function declineUser(actor: CurrentUser, userId: number) {
   if (actor.role !== 'superadmin') {
     throw new ServiceError(403, 'FORBIDDEN', 'Only a Superadmin can decline requests.');
   }
-  if (actor.id === null) {
-    throw new ServiceError(403, 'FORBIDDEN', 'Your account has no user record, so this change cannot be logged. Sign in with an account listed under User Management.');
-  }
+  // A demo Superadmin (superadmin@hope.com) has no app_user row, so actor.id is null. That must not block the
+  // decline: the audit row below is simply written without a user_id (audit_log.user_id allows null).
   if (!Number.isInteger(userId) || userId <= 0) {
     throw new ServiceError(400, 'INVALID', 'Invalid user.');
   }
@@ -44,6 +43,7 @@ export async function declineUser(actor: CurrentUser, userId: number) {
     .limit(1);
   const baselineId = Number(baseline.data?.[0]?.audit_id ?? 0);
 
+  let usedFallback = false;
   // The extra .eq() makes sure it is still Pending (two people clicking at once).
   const { data: updated, error: updErr } = await supabaseAdmin
     .from('app_user')
@@ -54,17 +54,28 @@ export async function declineUser(actor: CurrentUser, userId: number) {
 
   if (updErr) {
     console.error('[decline] update failed:', updErr.message, updErr.code);
-    // 23514 = CHECK constraint, 22P02 = enum value not allowed: 'declined' is not a valid status yet.
+    // 23514 = CHECK constraint, 22P02 = enum value not allowed: the database does not know 'declined' yet.
     if (updErr.code === '23514' || updErr.code === '22P02') {
-      throw new ServiceError(
-        500,
-        'STATUS_NOT_ALLOWED',
-        "The database does not accept the status 'declined' yet. Ask DevSecOps to allow it on app_user.account_status."
-      );
+      // No database change needed: keep the account Pending but Blocked. The screen (toRow) shows
+      // "Pending + Blocked" as Declined, the person cannot sign in, and the request leaves Pending requests.
+      const fallback = await supabaseAdmin
+        .from('app_user')
+        .update({ is_blocked: true })
+        .eq('user_id', userId)
+        .eq('account_status', before)
+        .select('user_id');
+      if (fallback.error) {
+        console.error('[decline] fallback failed:', fallback.error.message, fallback.error.code);
+        throw new ServiceError(500, 'SERVER_ERROR', 'Could not decline this request.');
+      }
+      if (!fallback.data || fallback.data.length === 0) {
+        throw new ServiceError(409, 'NOT_PENDING', 'This request was already handled. Refresh the page.');
+      }
+      usedFallback = true;
+    } else {
+      throw new ServiceError(500, 'SERVER_ERROR', 'Could not decline this request.');
     }
-    throw new ServiceError(500, 'SERVER_ERROR', 'Could not decline this request.');
-  }
-  if (!updated || updated.length === 0) {
+  } else if (!updated || updated.length === 0) {
     throw new ServiceError(409, 'NOT_PENDING', 'This request was already handled. Refresh the page.');
   }
 
@@ -81,9 +92,9 @@ export async function declineUser(actor: CurrentUser, userId: number) {
       action: 'EDIT',
       record_key: String(userId),
       old_values: { user_id: userId, email: target.email, account_status: before },
-      new_values: { user_id: userId, email: target.email, account_status: 'declined' },
+      new_values: { user_id: userId, email: target.email, account_status: usedFallback ? before : 'declined', is_blocked: usedFallback ? true : undefined },
       action_by: 'app',
-      user_id: actor.id,
+      user_id: actor.id, // null for a demo Superadmin
     });
     if (auditErr) console.error('[decline] audit_log insert failed:', auditErr.message, auditErr.code);
   }
