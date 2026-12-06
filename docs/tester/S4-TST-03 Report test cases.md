@@ -1,5 +1,34 @@
 # S4-TST-03: Report Test Cases
 
+## Latest refresh — 2026-12-07
+
+**Branch:** `test/s4-tst-03-report-verification-refresh`, based on latest `main` (`acf67d7`).
+**Environment:** Local placeholder Supabase settings only. No configured remote database was accessed.
+
+| Test group | Result |
+|---|---|
+| Report service and API route fixture tests | **Pass** — 2 suites, 18 tests after correcting stale currency assertions |
+| Seven-report data, range/Top N, per-report rights, and total reconciliation | **Pass (fixtures)** — 350.01 reconciles across Top Customers, Top Products, and Top Sales |
+| Demo-data, live account/menu, native Print, and Save as PDF cases | **Blocked / not run** — no local Supabase service or seeded accounts; `.env.test` is non-loopback |
+
+The first run had 1 failing assertion and 17 passing tests: the report fixture expected `₱` while the shared Sales/Reports formatter returns USD (`$`). `lib/sales/filter.ts` explicitly defines USD formatting; the test expectations were stale, not a product behavior defect. I updated those expectations and reran the suite: **18 tests passed**. No product bug Issue was created for this test-only mismatch.
+
+The passing fixtures exercise all seven report outputs, report-specific server rights, the additional View Job History requirement, inclusive date bounds, Top N, and the shared $350.01 aggregate across the three ranking reports. They do not prove the live demo database values. The referenced guide section 3.7 was not present in the repository, so the exact guide/demo-data comparison remains unverified.
+
+Exact command, from `web/`:
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = 'unit-test-placeholder'
+$env:SUPABASE_ANON_KEY = 'unit-test-placeholder'
+.\node_modules\.bin\jest.cmd --runInBand --silent src/test/unit/api/reports
+```
+
+The report page, actual demo data, live user-right checks, and browser Print / Save as PDF remain unverified. `127.0.0.1:54321` is unavailable; the configured non-loopback `.env.test` project was not used.
+
+## Previous run — 2026-12-06
+
 ## Status and test environment
 
 The Reports page, API route, and report service are present on `main`. The report service and API authorization have been tested with isolated mocked database fixtures. Live demo-data/UI checks, account-based permission checks, and browser Print / Save as PDF checks remain **Not run**: `.env.test` targets a non-loopback Supabase project, and this run did not use or modify that project.
