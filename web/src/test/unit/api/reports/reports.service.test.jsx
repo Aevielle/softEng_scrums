@@ -228,17 +228,17 @@ describe('S4-TST-03 report service', () => {
       runReport(actor, 'top-sales', { ...params, topn: '1' }),
     ]);
 
-    expect(customers.rows.map((row) => row.total)).toEqual(['₱250.00', '₱100.01']);
-    expect(products.rows.map((row) => row.amount)).toEqual(['₱250.00', '₱100.01']);
-    expect(sales.rows.map((row) => row.total)).toEqual(['₱250.00', '₱100.00', '₱0.01']);
+    expect(customers.rows.map((row) => row.total)).toEqual(['$250.00', '$100.01']);
+    expect(products.rows.map((row) => row.amount)).toEqual(['$250.00', '$100.01']);
+    expect(sales.rows.map((row) => row.total)).toEqual(['$250.00', '$100.00', '$0.01']);
     expect(customers.rows.reduce((sum, row) => sum + Number(row.total.replace(/[^\d.]/g, '')), 0)).toBeCloseTo(350.01);
     expect(products.rows.reduce((sum, row) => sum + Number(row.amount.replace(/[^\d.]/g, '')), 0)).toBeCloseTo(350.01);
     expect(sales.rows.reduce((sum, row) => sum + Number(row.total.replace(/[^\d.]/g, '')), 0)).toBeCloseTo(350.01);
     expect(topOne.map((report) => report.rows)).toHaveLength(3);
     expect(topOne.map((report) => report.rows)).toEqual([
-      [expect.objectContaining({ custno: 'C-002', total: '₱250.00' })],
-      [expect.objectContaining({ prodcode: 'P-002', amount: '₱250.00' })],
-      [expect.objectContaining({ transno: 'T-002', total: '₱250.00' })],
+      [expect.objectContaining({ custno: 'C-002', total: '$250.00' })],
+      [expect.objectContaining({ prodcode: 'P-002', amount: '$250.00' })],
+      [expect.objectContaining({ transno: 'T-002', total: '$250.00' })],
     ]);
     expect(customers.range).toEqual({ from: '2026-03-01', to: '2026-03-31', topn: 10 });
     expect(queryLog.filter((query) => ['v_sales_totals', 'v_sales_line_amounts'].includes(query.table))
