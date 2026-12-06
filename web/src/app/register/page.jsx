@@ -256,7 +256,7 @@ export default function RegisterPage({
                 Go to sign in
               </button>
             ) : (
-              <Link href="/login" className={styles.successButton}>Go to sign in</Link>
+              <Link href="/?auth=login" className={styles.successButton}>Go to sign in</Link>
             )}
           </div>
         ) : (
@@ -456,7 +456,7 @@ export default function RegisterPage({
               Sign in.
             </button>
           ) : (
-            <Link href="/login">Sign in.</Link>
+            <Link href="/?auth=login">Sign in.</Link>
           )}
         </p>
         </>

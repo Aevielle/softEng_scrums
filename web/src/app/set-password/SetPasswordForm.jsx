@@ -106,7 +106,7 @@ export default function SetPasswordForm() {
 
       // Session ended while the page was open
       if (res.status === 401) {
-        window.location.replace('/login');
+        window.location.replace('/?auth=login');
         return;
       }
 
