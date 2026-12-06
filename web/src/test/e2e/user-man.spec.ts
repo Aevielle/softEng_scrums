@@ -62,13 +62,27 @@ async function deleteTestUsers(emails: string[]) {
   if (error) throw new Error(`Could not clean test users: ${error.message}`);
 }
 
+// React puts __reactProps$... on a DOM node once it has hydrated it. Typing before that can be wiped
+// when hydration resets a controlled input, which made the sign-in click do nothing.
+async function waitForHydration(page: import('@playwright/test').Page, selector: string) {
+  await page.waitForFunction(
+    (sel) => {
+      const el = document.querySelector(sel);
+      return !!el && Object.keys(el).some((k) => k.startsWith('__reactProps'));
+    },
+    selector
+  );
+}
+
 async function login(page: import('@playwright/test').Page, account: { email: string; password: string }) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
+  await waitForHydration(page, '#loginPassword');
   await page.getByLabel('Email').fill(account.email);
   await page.locator('#loginPassword').fill(account.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Verify your identity' })).toBeVisible();
+  // The login request checks the password hash and the database before this screen appears.
+  await expect(page.getByRole('heading', { name: 'Verify your identity' })).toBeVisible({ timeout: 30_000 });
 
   const demoCode = await page.locator('p', { hasText: 'Demo code:' }).locator('strong').textContent();
   if (!demoCode || !/^\d{6}$/.test(demoCode)) throw new Error('Verification code was not found.');
@@ -79,16 +93,32 @@ async function login(page: import('@playwright/test').Page, account: { email: st
   await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   await expect(page.getByText('Sign in successful')).toBeVisible();
   await page.getByRole('button', { name: 'Proceed to Dashboard' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 });
 }
 
 async function openUserManagement(page: import('@playwright/test').Page) {
   await page.getByRole('link', { name: 'User Management' }).click();
-  await expect(page).toHaveURL(/\/users$/);
+  // /users loads every account from the database before it renders, so give the page time to settle.
+  await page.waitForURL(/\/users$/, { timeout: 60_000 });
   await expect(page.getByText('User Management', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add User', exact: true })).toBeVisible();
 }
 
-test.describe.configure({ mode: 'serial' });
+// Clicks a button and waits for the PATCH /api/users/:id it sends. Both are set up together so the
+// response can never be missed, and the real status is reported if the server answers with an error.
+async function clickAndWaitForPatch(page: import('@playwright/test').Page, click: () => Promise<void>) {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (r) => /\/api\/users\/\d+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH',
+      { timeout: 45_000 }
+    ),
+    click(),
+  ]);
+  expect(response.ok(), `PATCH ${response.url()} answered ${response.status()}: ${await response.text()}`).toBe(true);
+  return response;
+}
+
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
 test.afterEach(async ({ page }, testInfo) => {
   const testName = testInfo.title
@@ -102,7 +132,8 @@ test.afterEach(async ({ page }, testInfo) => {
   );
 
   await page.screenshot({ path: screenshotPath, fullPage: true });
-  await testInfo.attach(`${testName}-${testInfo.status}`, {
+  // Short fixed name: Playwright adds a long hash and the test title to this path, which overflowed Windows' limit.
+  await testInfo.attach('screenshot', {
     path: screenshotPath,
     contentType: 'image/png',
   });
@@ -119,7 +150,15 @@ test('Superadmin adds a user', async ({ page }) => {
     await page.getByLabel('Last name').fill('User');
     await page.getByLabel('Email').fill(testEmail);
     await page.getByLabel('Role').selectOption('user');
-    await page.getByRole('button', { name: 'Save user', exact: true }).click();
+    // Adding a user hashes a password and writes several rows, so wait for the real response first.
+    const [addResponse] = await Promise.all([
+      page.waitForResponse(
+        (r) => new URL(r.url()).pathname === '/api/users' && r.request().method() === 'POST',
+        { timeout: 45_000 }
+      ),
+      page.getByRole('button', { name: 'Save user', exact: true }).click(),
+    ]);
+    expect(addResponse.ok(), `POST /api/users answered ${addResponse.status()}: ${await addResponse.text()}`).toBe(true);
 
     await expect(page.getByText('User added', { exact: true })).toBeVisible();
     await expect(page.getByRole('cell', { name: testEmail, exact: true })).toBeVisible();
@@ -142,22 +181,17 @@ test('Superadmin edits, blocks, and unblocks a User', async ({ page }) => {
     await row.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByLabel('First name').fill('Edited');
     await page.getByLabel('Last name').fill('Account');
-    const editResponsePromise = page.waitForResponse(
-      (response) => response.url().includes('/api/users/') && response.request().method() === 'PATCH'
-    );
-    await page.getByRole('button', { name: 'Save user', exact: true }).click();
-    const editResponse = await editResponsePromise;
-    expect(editResponse.ok()).toBe(true);
+    await clickAndWaitForPatch(page, () => page.getByRole('button', { name: 'Save user', exact: true }).click());
     await expect(page.getByRole('dialog', { name: 'Edit user' })).not.toBeVisible();
 
     row = page.getByRole('row').filter({ hasText: testEmail });
     await expect(row.getByRole('cell', { name: 'Edited Account', exact: true })).toBeVisible();
 
-    await row.getByRole('button', { name: 'Block', exact: true }).click();
+    await clickAndWaitForPatch(page, () => row.getByRole('button', { name: 'Block', exact: true }).click());
     await expect(row.getByText('Blocked', { exact: true })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Unblock', exact: true })).toBeVisible();
 
-    await row.getByRole('button', { name: 'Unblock', exact: true }).click();
+    await clickAndWaitForPatch(page, () => row.getByRole('button', { name: 'Unblock', exact: true }).click());
     await expect(row.getByText('Active', { exact: true })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Block', exact: true })).toBeVisible();
 
@@ -174,12 +208,7 @@ test('Superadmin approves a pending account', async ({ page }) => {
     await openUserManagement(page);
 
     const pendingRow = page.getByRole('row').filter({ hasText: testEmail });
-    const approveResponsePromise = page.waitForResponse(
-      (response) => response.url().includes('/api/users/') && response.request().method() === 'PATCH'
-    );
-    await pendingRow.getByRole('button', { name: 'Approve', exact: true }).click();
-    const approveResponse = await approveResponsePromise;
-    expect(approveResponse.ok()).toBe(true);
+    await clickAndWaitForPatch(page, () => pendingRow.getByRole('button', { name: 'Approve', exact: true }).click());
 
     const userRow = page.getByRole('row').filter({ hasText: testEmail });
     await expect(userRow.getByText('Active', { exact: true })).toBeVisible();
@@ -197,7 +226,7 @@ test('Superadmin makes a User an Admin', async ({ page }) => {
     await openUserManagement(page);
 
     const row = page.getByRole('row').filter({ hasText: testEmail });
-    await row.getByRole('button', { name: 'Make Admin', exact: true }).click();
+    await clickAndWaitForPatch(page, () => row.getByRole('button', { name: 'Make Admin', exact: true }).click());
     await expect(row.getByText('ADMIN', { exact: true })).toBeVisible();
 
   } finally {
@@ -247,8 +276,11 @@ test("last active Superadmin cannot be blocked or demoted", async ({ page }) => 
   const others = (superadmins ?? []).filter((account) => account.user_id !== targetId);
 
   try {
-    for (const other of others) {
-      await supabase.from('app_user').update({ role_id: userRoleId }).eq('user_id', other.user_id);
+    // One update for all of them (was one request per account, which added a lot of waiting).
+    const otherIds = others.map((account) => account.user_id);
+    if (otherIds.length) {
+      const { error: demoteError } = await supabase.from('app_user').update({ role_id: userRoleId }).in('user_id', otherIds);
+      if (demoteError) throw new Error(`Could not set up the last-Superadmin case: ${demoteError.message}`);
     }
     await supabase
       .from('app_user')
@@ -278,8 +310,11 @@ test("last active Superadmin cannot be blocked or demoted", async ({ page }) => 
     expect(protectedAccount.is_blocked).toBe(false);
 
   } finally {
-    for (const other of others) {
-      await supabase.from('app_user').update({ role_id: superRoleId }).eq('user_id', other.user_id);
+    // Always put the real Superadmins back, even if the case failed halfway.
+    const restoreIds = others.map((account) => account.user_id);
+    if (restoreIds.length) {
+      const { error: restoreError } = await supabase.from('app_user').update({ role_id: superRoleId }).in('user_id', restoreIds);
+      if (restoreError) console.error(`RESTORE THE SUPERADMINS BY HAND (role_id ${superRoleId}, user_id ${restoreIds.join(', ')}): ${restoreError.message}`);
     }
     await deleteTestUsers([testEmail]);
   }
