@@ -1,3 +1,4 @@
+import { listsAreEmpty } from '@/lib/settings/service';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { CurrentUser } from '@/lib/auth/permissions';
 import { hasRight } from '@/lib/auth/rights';
@@ -33,6 +34,7 @@ async function balances(custno?: string): Promise<Map<string, number>> {
 }
 
 export async function listCustomers(actor: Actor): Promise<CustomerRow[]> {
+  if (await listsAreEmpty()) return []; // System Settings: "Demo: show empty lists"
   const isAdmin = actor.role !== 'user';
 
   if (isAdmin) {

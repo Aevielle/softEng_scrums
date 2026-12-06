@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createSession } from '@/lib/auth/session';
+import { getSettings } from '@/lib/settings/service';
 
 // Used so unknown emails take the same time as wrong passwords
 const DUMMY_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8.5G3b6dZlZk1X9F7sZ0vYQ3m8pYqe';
@@ -37,20 +38,6 @@ export async function POST(req: Request) {
       return fail('WRONG_EMAIL', 'Enter valid email address.', 400);
     }
 
-    const demo = process.env.DEMO_LOGIN === 'true' ? DEMO_ACCOUNTS[cleanEmail] : undefined;
-
-    if (demo) {
-      await createSession(
-        { sub: `demo-${demo.role.toLowerCase()}`, role: demo.role, mustChange: false },
-        !!remember
-      );
-
-      return NextResponse.json({
-        redirect: '/dashboard',
-        user: { firstName: demo.firstName, email: cleanEmail, role: demo.role },
-      });
-    }
-
     const { data: user, error } = await supabaseAdmin
       .from('app_user')
       .select('user_id, first_name, email, password_hash, is_blocked, account_status, must_change_password, role:role_id(role_name)')
@@ -61,6 +48,33 @@ export async function POST(req: Request) {
     if (error) {
       console.error('[login] app_user query failed:', error.message, error.code);
       return fail('SERVER', 'Something went wrong on our side. Please try again.', 500);
+    }
+
+    // "Any password works" is only for the three demo accounts, and only when they are NOT real accounts.
+    // If the database has a real user with that email, its own password is always checked.
+    const demo = !user && process.env.DEMO_LOGIN === 'true' ? DEMO_ACCOUNTS[cleanEmail] : undefined;
+
+    if (demo) {
+      await createSession(
+        { sub: `demo-${demo.role.toLowerCase()}`, role: demo.role, mustChange: false },
+        !!remember
+      );
+      const { verify } = await getSettings();
+
+      return NextResponse.json({
+        redirect: '/dashboard',
+        verify,
+        user: { firstName: demo.firstName, email: cleanEmail, role: demo.role },
+      });
+    }
+
+    // Created with Google / GitHub: no password exists yet, so nothing typed can ever match.
+    if (user && !String(user.password_hash ?? '').startsWith('$2')) {
+      return fail(
+        'NO_PASSWORD',
+        'This account signs in with Google or GitHub. Use Continue with Google / GitHub, or choose Forgot Password to set a password.',
+        401
+      );
     }
 
     const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
@@ -97,8 +111,11 @@ export async function POST(req: Request) {
       !!remember
     );
 
+    const { verify } = await getSettings();
+
     return NextResponse.json({
       redirect: user.must_change_password ? '/set-password' : '/dashboard',
+      verify,
       user: { firstName: user.first_name, email: user.email, role: roleName },
     });
   } catch (err) {
