@@ -1,5 +1,58 @@
 # S3-TST-05: Sprint 1 and Sprint 2 Regression
 
+## Latest refresh — 2026-12-06
+
+**Branch:** `test/s3-tst-05-regression-refresh`, based on latest `main` (`d180528`).
+**Environment:** Local placeholder Supabase settings only. No configured remote database was accessed.
+
+| Test group | Result |
+|---|---|
+| Sprint 1–2 isolated unit suites | **Pass** — 25 suites, 297 tests |
+| Database-dependent Sprint 1 unit suites (`auth/login`, `dashboard`) | **Fail / environment blocked** — 2 suites; 8 tests timed out and 2 passed while no local Supabase service was available |
+| Database integration suites | **Fail / environment blocked** — 4 suites failed, 1 passed; requests could not reach local Supabase or find seeded test users |
+| Browser E2E and manual cases | **Blocked / not run** — require a local test database and seeded accounts; the configured `.env.test` target is non-loopback |
+
+The passing unit run covers authentication, session/route guards, registration/password validation, rights authorization, Customers, Products, price/delete/restore, and middleware. Its 25 suites passed all 297 tests. Exact command, from `web/`:
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:SUPABASE_SERVICE_ROLE_KEY = 'unit-test-placeholder'
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = 'unit-test-placeholder'
+$env:SUPABASE_ANON_KEY = 'unit-test-placeholder'
+$env:SESSION_SECRET = 'unit-test-session-secret-at-least-32'
+.\node_modules\.bin\jest.cmd --runInBand --silent `
+  src/test/unit/auth/guard.test.jsx `
+  src/test/unit/auth/login.dberror.test.jsx `
+  src/test/unit/auth/logout.test.jsx `
+  src/test/unit/auth/oauth-decision.test.jsx `
+  src/test/unit/auth/permissions.test.jsx `
+  src/test/unit/auth/register.test.jsx `
+  src/test/unit/auth/reset-password.test.jsx `
+  src/test/unit/auth/rights-layout.test.jsx `
+  src/test/unit/auth/session.test.jsx `
+  src/test/unit/auth/set-password.test.jsx `
+  src/test/unit/api/auth.guard.test.jsx `
+  src/test/unit/api/rights-route.test.jsx `
+  src/test/unit/api/per-right-permissions.test.jsx `
+  src/test/unit/api/customers `
+  src/test/unit/api/products `
+  src/test/unit/middleware/proxy.test.jsx
+```
+
+The database-dependent unit attempt used the same local-only placeholder environment:
+
+```powershell
+.\node_modules\.bin\jest.cmd --runInBand --silent `
+  src/test/unit/auth/login.test.jsx `
+  src/test/unit/dashboard/dashboard.test.jsx
+```
+
+Result: **Fail / environment blocked** — 8 tests timed out and 2 passed. The integration attempt was `.\node_modules\.bin\jest.cmd --runInBand --silent src/test/integration`; it resulted in 4 failed suites, 1 passed suite, 8 failed tests and 1 passed test. The failures were connection/seed-data errors against the unavailable local endpoint, not verified product defects.
+
+No new bug Issues were created for these environment failures. Previously reported User Management bugs #268–#272 are all closed. E2E and manual test cases remain incomplete; they were not run against the non-loopback `.env.test` project because those tests seed or mutate accounts and permissions. The S3-TST-05 issue remains blocked pending an authorized isolated test database and seeded accounts.
+
+## Previous run — 2026-12-04
+
 **Run date:** 2026-12-04
 **Branch base:** `origin/main` at `d7d2d01`
 **Scope:** Sprint 1 authentication, User Management and rights; Sprint 2 Customers, Products, price history and per-right authorization.
