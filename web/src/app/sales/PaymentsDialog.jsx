@@ -66,6 +66,7 @@ export default function PaymentsDialog({ transno, isAdmin, onClose, onSummary, n
   const s = data?.summary;
 
   return (
+    <>
     <div className={styles.overlay} onClick={onClose}>
       <div className={`${styles.md} ${styles.wide}`} role="dialog" aria-modal="true" aria-labelledby="pd-title" onClick={(e) => e.stopPropagation()}>
         <div className={styles.dlgHead}>
@@ -141,20 +142,21 @@ export default function PaymentsDialog({ transno, isAdmin, onClose, onSummary, n
             </p>
           </>
         )}
-
-        {form && data && (
-          <PaymentForm
-            transno={transno}
-            customer={`${sale.custno} — ${sale.custname}`}
-            balance={data.summary.balance}
-            nextOr={data.nextOr}
-            onClose={() => setForm(false)}
-            onSaved={applySaved}
-            notify={notify}
-          />
-        )}
       </div>
     </div>
+
+      {form && data && (
+        <PaymentForm
+          transno={transno}
+          customer={`${sale.custno} — ${sale.custname}`}
+          balance={data.summary.balance}
+          nextOr={data.nextOr}
+          onClose={() => setForm(false)}
+          onSaved={applySaved}
+          notify={notify}
+        />
+      )}
+  </>
   );
 }
 

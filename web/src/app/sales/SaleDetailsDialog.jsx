@@ -114,6 +114,7 @@ export default function SaleDetailsDialog({ transno, isAdmin, perm, onClose, onT
   const cols = 4 + (isAdmin ? 2 : 0) + (showActions ? 1 : 0);
 
   return (
+    <>
     <div className={styles.overlay} onClick={onClose}>
       <div className={`${styles.md} ${styles.wide}`} role="dialog" aria-modal="true" aria-labelledby="sd-title" onClick={(e) => e.stopPropagation()}>
         <div className={styles.dlgHead}>
@@ -214,41 +215,42 @@ export default function SaleDetailsDialog({ transno, isAdmin, perm, onClose, onT
             <p className={styles.dlgTotal}>Total: {formatTotal(data.total)}</p>
           </>
         )}
-
-        {form && data && (
-          <LineForm
-            mode={form.mode}
-            row={form.row}
-            transno={transno}
-            salesdate={sale.salesdate}
-            options={data.options}
-            prices={data.prices}
-            taken={lines.map((l) => l.prodcode)}
-            onClose={() => setForm(null)}
-            onSaved={(res) => apply(res)}
-            notify={notify}
-          />
-        )}
-
-        {confirmDel && (
-          <div className={`${styles.overlay} ${styles.top}`} onClick={() => !busy && setConfirmDel(null)}>
-            <div className={styles.md} style={{ width: 'min(420px, 100%)' }} role="alertdialog" aria-modal="true" aria-labelledby="dl-title" onClick={(e) => e.stopPropagation()}>
-              <h3 id="dl-title">Delete line?</h3>
-              <p className={styles.sub}>
-                {productLabel(confirmDel)} will be removed from {transno} and stop counting toward the total.
-                {isAdmin ? ' It stays in the Inactive list and you can restore it.' : ' An Admin can restore it.'}
-              </p>
-              {delErr && <p className={styles.banner}>{delErr}</p>}
-              <div className={styles.row}>
-                <button type="button" className={styles.btn} onClick={() => setConfirmDel(null)} disabled={!!busy}>Cancel</button>
-                <button type="button" className={`${styles.btn} ${styles.pri} ${styles.dangerFill}`} onClick={doDelete} disabled={!!busy}>
-                  {busy ? 'Deleting...' : 'Delete line'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
+
+      {form && data && (
+        <LineForm
+          mode={form.mode}
+          row={form.row}
+          transno={transno}
+          salesdate={sale.salesdate}
+          options={data.options}
+          prices={data.prices}
+          taken={lines.map((l) => l.prodcode)}
+          onClose={() => setForm(null)}
+          onSaved={(res) => apply(res)}
+          notify={notify}
+        />
+      )}
+
+      {confirmDel && (
+        <div className={`${styles.overlay} ${styles.top}`} onClick={() => !busy && setConfirmDel(null)}>
+          <div className={styles.md} style={{ width: 'min(420px, 100%)' }} role="alertdialog" aria-modal="true" aria-labelledby="dl-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="dl-title">Delete line?</h3>
+            <p className={styles.sub}>
+              {productLabel(confirmDel)} will be removed from {transno} and stop counting toward the total.
+              {isAdmin ? ' It stays in the Inactive list and you can restore it.' : ' An Admin can restore it.'}
+            </p>
+            {delErr && <p className={styles.banner}>{delErr}</p>}
+            <div className={styles.row}>
+              <button type="button" className={styles.btn} onClick={() => setConfirmDel(null)} disabled={!!busy}>Cancel</button>
+              <button type="button" className={`${styles.btn} ${styles.pri} ${styles.dangerFill}`} onClick={doDelete} disabled={!!busy}>
+                {busy ? 'Deleting...' : 'Delete line'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+  </>
   );
 }
