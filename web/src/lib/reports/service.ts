@@ -2,7 +2,6 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { CurrentUser } from '@/lib/auth/permissions';
 import { hasRight, rightsFor } from '@/lib/auth/rights';
 import { canSeeSalary, canViewHistory } from '@/lib/jobhistory/access';
-import { formatSalary } from '@/lib/jobhistory/filter';
 import { JOBHISTORY_RIGHTS } from '@/lib/jobhistory/rights';
 import { today } from '@/lib/products/common';
 import { formatPrice } from '@/lib/products/filter';
@@ -230,7 +229,7 @@ async function jobHistory(actor: CurrentUser, empnoParam: string | null) {
     effdate: dash(h.effdate),
     job: label(h.jobcode, jobDesc.get(h.jobcode)),
     department: label(h.deptcode, deptName.get(h.deptcode)),
-    ...(showSalary ? { salary: formatSalary(Number(h.salary)) } : {}),
+    ...(showSalary ? { salary: formatPrice(Number(h.salary)) } : {}),
   }));
 
   return { columns, rows, employees: options, empno };

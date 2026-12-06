@@ -21,8 +21,53 @@ const when = (iso) => {
   return `${d.toLocaleDateString('sv-SE')} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 };
 
+// Profile photo: picked from the device, cropped from the centre to a square and shrunk to 256 x 256 so it always fits
+// the round avatar. It is kept in this browser (per account), the same way the notification list is.
+const PHOTO_SIZE = 256;
+const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+
+function toSquarePhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - side) / 2;
+        const sy = (img.naturalHeight - side) / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = PHOTO_SIZE;
+        canvas.height = PHOTO_SIZE;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; // transparent PNGs get a white background in the JPEG
+        ctx.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+        resolve(canvas.toDataURL('image/jpeg', 0.88));
+      } catch (e) {
+        reject(e);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('unreadable'));
+    };
+    img.src = url;
+  });
+}
+
 export default function ProfileClient({ me, role, roleLabel, initialRequests, accessOptions, demo }) {
   const router = useRouter();
+  const photoKey = `hope_photo:${me.email}`;
+  const [photo, setPhoto] = useState('');
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      setPhoto(localStorage.getItem(photoKey) || '');
+    } catch {}
+  }, [photoKey]);
   const [saved, setSaved] = useState(me); // what is stored now (changes after a Superadmin saves)
   const [requests, setRequests] = useState(initialRequests);
   const [toasts, setToasts] = useState([]);
@@ -60,6 +105,36 @@ export default function ProfileClient({ me, role, roleLabel, initialRequests, ac
     }
   }
 
+  async function onPickPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // picking the same file again must fire onChange again
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return notify('Wrong file', 'Choose an image (JPG, PNG, WebP or GIF).', true);
+    if (file.size > PHOTO_MAX_BYTES) return notify('Photo too large', 'Choose an image smaller than 8 MB.', true);
+    try {
+      const dataUrl = await toSquarePhoto(file);
+      setPhoto(dataUrl);
+      window.dispatchEvent(new CustomEvent('hope-photo', { detail: { email: me.email, photo: dataUrl } })); // top bar shows it too
+      try {
+        localStorage.setItem(photoKey, dataUrl);
+      } catch {
+        return notify('Photo shown', 'It could not be kept for next time (browser storage is full or off).', true);
+      }
+      notify('Photo updated', 'Your profile photo was changed.');
+    } catch {
+      notify('Wrong file', 'That image could not be read. Try another one.', true);
+    }
+  }
+
+  function removePhoto() {
+    setPhoto('');
+    window.dispatchEvent(new CustomEvent('hope-photo', { detail: { email: me.email, photo: '' } }));
+    try {
+      localStorage.removeItem(photoKey);
+    } catch {}
+    notify('Photo removed', 'Your profile photo was removed.');
+  }
+
   const sent = (request) => {
     setRequests((l) => [request, ...l]);
     notify('Request sent', 'A Superadmin will review it.');
@@ -70,16 +145,17 @@ export default function ProfileClient({ me, role, roleLabel, initialRequests, ac
       <div className={styles.top}>
         <section className={`${styles.card} ${styles.id}`} aria-label="Account">
           <div className={styles.avatar}>
-            <Icon name="user" size={46} />
-            <button
-              type="button"
-              className={styles.cam}
-              aria-label="Change photo"
-              onClick={() => notify('Photo', 'Profile photos are not available yet.', true)}
-            >
+            {photo ? <img src={photo} alt="Your profile photo" className={styles.photo} /> : <Icon name="user" size={46} />}
+            <button type="button" className={styles.cam} aria-label="Change photo" onClick={() => fileRef.current?.click()}>
               <Icon name="camera" size={14} />
             </button>
+            <input ref={fileRef} type="file" accept="image/*" className={styles.file} onChange={onPickPhoto} tabIndex={-1} aria-hidden="true" />
           </div>
+          {photo && (
+            <button type="button" className={styles.rmPhoto} onClick={removePhoto}>
+              Remove photo
+            </button>
+          )}
           <h2>{`${saved.firstName} ${saved.lastName}`.trim() || saved.email}</h2>
           <span className={`${styles.roleBadge} ${styles[role]}`}>{roleLabel}</span>
           <small>{saved.email}</small>
@@ -155,6 +231,12 @@ function EditProfile({ saved, direct, demo, notify, call, onSaved, onSent }) {
     setBad((b) => b.filter((x) => x !== k));
   };
 
+  // Name and email still the same as saved: there is nothing for a Superadmin to review (a new photo needs no request).
+  const unchanged =
+    f.firstName.trim() === saved.firstName &&
+    f.lastName.trim() === saved.lastName &&
+    f.email.trim().toLowerCase() === saved.email.toLowerCase();
+
   async function submit(e) {
     e.preventDefault();
     const v = validateUserInput(f);
@@ -167,9 +249,7 @@ function EditProfile({ saved, direct, demo, notify, call, onSaved, onSent }) {
         setBad(['reason']);
         return notify('Empty Field', 'Please fill in the Reason.', true);
       }
-      const same =
-        v.value.firstName === saved.firstName && v.value.lastName === saved.lastName && v.value.email === saved.email.toLowerCase();
-      if (same) return notify('Nothing to change', 'Change your name or email first.', true);
+      if (unchanged) return; // the button is already disabled in this case
     }
 
     setBusy(true);
@@ -217,11 +297,15 @@ function EditProfile({ saved, direct, demo, notify, call, onSaved, onSent }) {
             value={f.reason}
             onChange={set('reason')}
           />
-          <p className={styles.hint}>Name and email changes are reviewed by a Superadmin.</p>
+          <p className={styles.hint}>
+            {unchanged
+              ? 'Only name and email changes are sent to a Superadmin. Your profile photo changes right away, with no request.'
+              : 'Name and email changes are reviewed by a Superadmin.'}
+          </p>
         </>
       )}
 
-      <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={busy || demo}>
+      <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={busy || demo || (!direct && unchanged)}>
         {busy ? 'Sending...' : direct ? 'Save profile' : 'Send change request'}
       </button>
     </form>

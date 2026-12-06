@@ -46,7 +46,7 @@
 .tw thead tr { border-bottom: 1px solid var(--table-line, var(--panel-line)); }
 .tw tbody tr { border-bottom: 1px solid var(--table-line, var(--panel-line)); transition: background .2s; }
 .tw tbody tr:last-child { border-bottom: 0; }
-.tw tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+/* Rows keep one colour: an active row is never shaded. Only the hover colour changes it. */
 .tw tbody tr:hover { background: var(--hover); }
 .date { white-space: nowrap; font-variant-numeric: tabular-nums; } /* 2026-10-08 14:22 must never break */
 .rec { font-weight: 700; white-space: nowrap; }

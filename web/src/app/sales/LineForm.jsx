@@ -33,7 +33,7 @@ export default function LineForm({ mode, row, transno, salesdate, options, price
     setBad((b) => b.filter((x) => x !== k));
   };
 
-  // Live preview: "10 × ₱13.75 = ₱137.50", or why there is no price.
+  // Live preview: "10 × $13.75 = $137.50", or why there is no price.
   const price = f.prodcode ? prices[f.prodcode] : undefined;
   const qty = Number(f.quantity);
   let preview = 'Choose a product and a quantity to see the line total.';

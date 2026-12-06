@@ -66,6 +66,8 @@ function toRow(r: DbRow): UserRow {
   const roleObj = Array.isArray(r.role) ? r.role[0] : r.role;
   const blocked = !!r.is_blocked;
   const status = r.account_status ?? 'active';
+  // A request that was declined: status 'declined', or (when the database has no such status) Pending + Blocked.
+  const declined = status.toLowerCase() === 'declined' || (status.toLowerCase() === 'pending' && blocked);
   return {
     id: r.user_id,
     firstName: r.first_name ?? '',
@@ -73,7 +75,7 @@ function toRow(r: DbRow): UserRow {
     email: r.email,
     role: normalizeRole(roleObj?.role_name),
     blocked,
-    status: blocked ? 'Blocked' : status.charAt(0).toUpperCase() + status.slice(1),
+    status: declined ? 'Declined' : blocked ? 'Blocked' : status.charAt(0).toUpperCase() + status.slice(1),
   };
 }
 
@@ -320,7 +322,7 @@ export async function approveUser(actor: Actor, id: number) {
   if (!Number.isInteger(id)) throw new ServiceError(404, 'NOT_FOUND', 'User not found.');
   const { data, error } = await supabaseAdmin
     .from('app_user')
-    .update({ account_status: 'active' })
+    .update({ account_status: 'active', is_blocked: false })
     .eq('user_id', id)
     .eq('account_status', 'pending')
     .select(SELECT)

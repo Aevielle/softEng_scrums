@@ -24,6 +24,11 @@
   border: 2px solid var(--card); border-radius: 50%; background: var(--ac); color: #fff; cursor: pointer; transition: transform .2s, filter .2s;
 }
 .cam:hover { transform: scale(1.1); filter: brightness(1.15); }
+/* the chosen photo always fills the round avatar: centre-cropped square, never stretched */
+.photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.file { display: none; }
+.rmPhoto { margin: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.rmPhoto:hover { color: var(--er); }
 
 .roleBadge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .superadmin { background: #fff1c9; color: #8a5a00; }

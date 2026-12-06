@@ -31,8 +31,9 @@ export function countByStatus(rows: SaleRow[]) {
   return { Active: active, Inactive: rows.length - active, All: rows.length };
 }
 
-/** Total as pesos, like Rilaneh's mockup: ₱234.50. */
-export const formatTotal = (n: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
+/** Sales and Reports money is always US dollars, like the student guide: $234.50. */
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+export const formatTotal = (n: number) => usd.format(n);
 
 /** "C-001 — Acme Corporation", the same text in the list and in the drop-downs (Figures 23 and 24). */
 export const customerLabel = (r: { custno: string; custname: string }) => `${r.custno} — ${r.custname}`;
