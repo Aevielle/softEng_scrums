@@ -14,6 +14,28 @@ const when = (iso) => {
 
 const fullName = (u) => `${u.firstName} ${u.lastName}`.trim();
 
+// Bug #269: a request that never answered left the Edit dialog on "Saving..." for good.
+// Every call now gives up after REQUEST_TIMEOUT_MS, so the buttons come back and the person sees why.
+const REQUEST_TIMEOUT_MS = 25000;
+
+async function requestJson(url, init) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// [title, message] for a request that threw (timed out or no network)
+const connectionProblem = (e) =>
+  e?.name === 'AbortError'
+    ? ['Request timed out', 'The server took too long to answer. Please try again.']
+    : ['No connection', 'Check your network and try again.'];
+
 export default function UsersClient({ initial, requests = [], actor, intro }) {
   const [rows, setRows] = useState(initial);
   const [reqs, setReqs] = useState(requests); // role / access / profile requests waiting for a Superadmin
@@ -50,18 +72,17 @@ export default function UsersClient({ initial, requests = [], actor, intro }) {
   async function act(row, body, title) {
     setBusyId(row.id);
     try {
-      const res = await fetch(`/api/users/${row.id}`, {
+      const { res, data } = await requestJson(`/api/users/${row.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const data = await res.json().catch(() => ({}));
       // The "last Superadmin" explanation arrives here as data.title / data.message
       if (!res.ok) return notify(data.title || 'Not allowed', data.message || 'Could not save the change.', true);
       upsert(data.user);
       notify(title(data.user), data.user.email);
-    } catch {
-      notify('No connection', 'Check your network and try again.', true);
+    } catch (e) {
+      notify(...connectionProblem(e), true);
     } finally {
       setBusyId(null);
     }
@@ -75,18 +96,17 @@ export default function UsersClient({ initial, requests = [], actor, intro }) {
   async function decline(row) {
     setBusyId(row.id);
     try {
-      const res = await fetch(`/api/users/${row.id}`, {
+      const { res, data } = await requestJson(`/api/users/${row.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decline: true }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) return notify(data.title || 'Could not decline', data.message || 'Please try again.', true);
       setRows((l) => l.map((x) => (x.id === row.id ? { ...x, status: 'Declined' } : x)));
       setDeclineFor(null);
       notify('Request declined', row.email);
-    } catch {
-      notify('No connection', 'Check your network and try again.', true);
+    } catch (e) {
+      notify(...connectionProblem(e), true);
     } finally {
       setBusyId(null);
     }
@@ -96,19 +116,18 @@ export default function UsersClient({ initial, requests = [], actor, intro }) {
   async function answer(req, decision) {
     setReqBusy(req.id);
     try {
-      const res = await fetch(`/api/requests/${req.id}`, {
+      const { res, data } = await requestJson(`/api/requests/${req.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) return notify(data.title || 'Could not save', data.message || 'Please try again.', true);
       setReqs((l) => l.filter((x) => x.id !== req.id));
       if (data.user) upsert(data.user); // new role, name or email shows in the table right away
       setDeclineReq(null);
       notify(decision === 'approve' ? 'Request approved' : 'Request declined', `${req.userName}: ${requestTitle(req)}`);
-    } catch {
-      notify('No connection', 'Check your network and try again.', true);
+    } catch (e) {
+      notify(...connectionProblem(e), true);
     } finally {
       setReqBusy(null);
     }
@@ -402,12 +421,11 @@ function UserForm({ mode, row, actor, onClose, onSaved, notify }) {
 
     setBusy(true);
     try {
-      const res = await fetch(editing ? `/api/users/${row.id}` : '/api/users', {
+      const { res, data } = await requestJson(editing ? `/api/users/${row.id}` : '/api/users', {
         method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...v.value, role: f.role }),
       });
-      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         if (data.fields) setBad(data.fields);
@@ -423,8 +441,8 @@ function UserForm({ mode, row, actor, onClose, onSaved, notify }) {
         notify('Saved', 'User added.');
         setCreated({ email: data.user.email, tempPassword: data.tempPassword });
       }
-    } catch {
-      notify('No connection', 'Check your network and try again.', true);
+    } catch (e) {
+      notify(...connectionProblem(e), true);
     } finally {
       setBusy(false);
     }

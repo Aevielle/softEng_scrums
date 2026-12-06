@@ -211,19 +211,26 @@ export async function createUser(actor: Actor, input: Record<string, unknown>) {
   if (!assignableRoles({ id: actor.id, role: actor.role }).includes(role)) {
     throw new ServiceError(403, 'FORBIDDEN', 'Only a Superadmin can create Admin or Superadmin accounts.');
   }
-  if (await emailTaken(value.email)) throw EMAIL_USED();
-
+  // Bug #268: these three used to run one after another (two database round trips, then a 12-round hash).
+  // They do not depend on each other, so they run together and Add User answers sooner.
   const password = temporaryPassword();
+  const [taken, roleId, passwordHash] = await Promise.all([
+    emailTaken(value.email),
+    roleIdFor(role),
+    bcrypt.hash(password, BCRYPT_ROUNDS),
+  ]);
+  if (taken) throw EMAIL_USED();
+
   const { data, error } = await supabaseAdmin
     .from('app_user')
     .insert({
       first_name: value.firstName,
       last_name: value.lastName,
       email: value.email,
-      role_id: await roleIdFor(role),
+      role_id: roleId,
       account_status: 'active',
       is_blocked: false,
-      password_hash: await bcrypt.hash(password, BCRYPT_ROUNDS),
+      password_hash: passwordHash,
       ...(MUST_CHANGE_COLUMN ? { [MUST_CHANGE_COLUMN]: true } : {}),
     })
     .select(SELECT)
@@ -251,15 +258,26 @@ export async function updateUser(actor: Actor, id: number, input: Record<string,
   if (role && role !== target.role && !assignableRoles({ id: actor.id, role: actor.role }).includes(role)) {
     throw new ServiceError(403, 'FORBIDDEN', 'Only a Superadmin can change roles.');
   }
-  if (await emailTaken(value.email, id)) throw EMAIL_USED();
-  if (role && role !== 'superadmin') await assertNotLastSuperadmin(target); // demoting
+
+  // Bug #269: the email check, the last-Superadmin check and the role lookup are independent database calls.
+  // They used to run one after another before the save; now they run together. Results are still read in the
+  // old order, so the same error wins as before.
+  const [emailCheck, lastCheck, roleLookup] = await Promise.allSettled([
+    emailTaken(value.email, id),
+    role && role !== 'superadmin' ? assertNotLastSuperadmin(target) : Promise.resolve(), // demoting
+    role && role !== target.role ? roleIdFor(role) : Promise.resolve(undefined),
+  ]);
+  if (emailCheck.status === 'rejected') throw emailCheck.reason;
+  if (emailCheck.value) throw EMAIL_USED();
+  if (lastCheck.status === 'rejected') throw lastCheck.reason;
+  if (roleLookup.status === 'rejected') throw roleLookup.reason;
 
   const patch: Record<string, unknown> = {
     first_name: value.firstName,
     last_name: value.lastName,
     email: value.email,
   };
-  if (role && role !== target.role) patch.role_id = await roleIdFor(role);
+  if (roleLookup.value !== undefined) patch.role_id = roleLookup.value;
 
   const { data, error } = await supabaseAdmin.from('app_user').update(patch).eq('user_id', id).select(SELECT).single();
   if (error) {
@@ -326,10 +344,15 @@ export async function setRole(actor: Actor, id: number, rawRole: unknown) {
   if (!canManage({ id: actor.id, role: actor.role }, target)) {
     throw new ServiceError(403, 'FORBIDDEN', 'You do not have rights to change this account.');
   }
-  if (role !== 'superadmin') await assertNotLastSuperadmin(target);
+  const [lastCheck, roleLookup] = await Promise.allSettled([
+    role !== 'superadmin' ? assertNotLastSuperadmin(target) : Promise.resolve(),
+    roleIdFor(role),
+  ]);
+  if (lastCheck.status === 'rejected') throw lastCheck.reason;
+  if (roleLookup.status === 'rejected') throw roleLookup.reason;
   const { data, error } = await supabaseAdmin
     .from('app_user')
-    .update({ role_id: await roleIdFor(role) })
+    .update({ role_id: roleLookup.value })
     .eq('user_id', id)
     .select(SELECT)
     .single();
