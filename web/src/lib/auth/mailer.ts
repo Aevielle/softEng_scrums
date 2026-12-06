@@ -1,17 +1,22 @@
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import { configuredAppUrl } from '@/lib/auth/origin';
 
 let transporter: Transporter | null = null;
 
+// Values pasted into the Vercel dashboard often carry quotes, spaces or a trailing newline.
+const clean = (v?: string) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim();
+
 // Gmail only: an app password, or OAuth2 when the three GMAIL_* OAuth values are set
 function settings() {
-  const user = process.env.GMAIL_USER?.trim();
-  if (!user) throw new Error('GMAIL_USER is missing in .env.local');
+  const user = clean(process.env.GMAIL_USER);
+  if (!user) throw new MailConfigError('GMAIL_USER is not set. Add it in Vercel > Project > Settings > Environment Variables, then redeploy.');
 
-  const clientId = process.env.GMAIL_CLIENT_ID?.trim();
-  const clientSecret = process.env.GMAIL_CLIENT_SECRET?.trim();
-  const refreshToken = process.env.GMAIL_REFRESH_TOKEN?.trim();
-  const appPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
+  const clientId = clean(process.env.GMAIL_CLIENT_ID);
+  const clientSecret = clean(process.env.GMAIL_CLIENT_SECRET);
+  const refreshToken = clean(process.env.GMAIL_REFRESH_TOKEN);
+  // Google shows app passwords as "abcd efgh ijkl mnop"; the spaces are not part of it
+  const appPassword = clean(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
 
   if (clientId && clientSecret && refreshToken) {
     return { user, auth: { type: 'OAuth2' as const, user, clientId, clientSecret, refreshToken } };
@@ -20,16 +25,46 @@ function settings() {
     return { user, auth: { user, pass: appPassword } };
   }
 
-  throw new Error(
-    'Set GMAIL_APP_PASSWORD (or GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN) in .env.local'
+  throw new MailConfigError(
+    'GMAIL_APP_PASSWORD is not set (or GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN). Add it in the Vercel environment variables, then redeploy.'
   );
+}
+
+/** A setup problem (missing variable), as opposed to Gmail refusing or being unreachable. */
+export class MailConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MailConfigError';
+  }
+}
+
+/** Turns nodemailer's codes into something a person can act on. Safe to log, never sent to the browser. */
+export function explainMailError(e: unknown): string {
+  if (e instanceof MailConfigError) return e.message;
+  const err = e as { code?: string; responseCode?: number; response?: string; message?: string };
+  const raw = `${err?.code ?? ''} ${err?.responseCode ?? ''} ${err?.message ?? ''}`;
+
+  if (err?.code === 'EAUTH' || err?.responseCode === 535 || /535|Username and Password not accepted|Invalid login/i.test(raw)) {
+    return 'Gmail refused the login (EAUTH). GMAIL_APP_PASSWORD must be a 16-character App Password from an account with 2-Step Verification, and GMAIL_USER must be that same account.';
+  }
+  if (/534|5\.7\.9|Application-specific password required/i.test(raw)) {
+    return 'Gmail wants an App Password, not the normal account password (turn on 2-Step Verification, then create one).';
+  }
+  if (err?.code === 'ETIMEDOUT' || err?.code === 'ESOCKET' || err?.code === 'ECONNECTION' || err?.code === 'ECONNREFUSED' || err?.code === 'ENOTFOUND' || err?.code === 'ENETUNREACH') {
+    return `Could not reach smtp.gmail.com (${err.code}). The host may block outgoing SMTP.`;
+  }
+  if (err?.code === 'EENVELOPE') return `Gmail did not accept the recipient address (${err.message}).`;
+  return err?.message || String(e);
 }
 
 function getTransporter() {
   const s = settings();
   // Timeouts so a blocked network can never hang a request; the transporter is rebuilt after a failure.
+  // Explicit host/port (465 + TLS) instead of service: 'gmail', so nothing depends on nodemailer's service table.
   transporter ??= nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
     auth: s.auth,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
@@ -38,10 +73,30 @@ function getTransporter() {
   return transporter;
 }
 
+/** For the Superadmin "mail check": which settings exist (never their values) and whether Gmail accepts the login. */
+export async function checkMailer() {
+  const has = (k: string) => clean(process.env[k]).length > 0;
+  const env = {
+    GMAIL_USER: has('GMAIL_USER'),
+    GMAIL_APP_PASSWORD: has('GMAIL_APP_PASSWORD'),
+    GMAIL_OAUTH: has('GMAIL_CLIENT_ID') && has('GMAIL_CLIENT_SECRET') && has('GMAIL_REFRESH_TOKEN'),
+    APP_URL: configuredAppUrl() || '(not set: the request host is used)',
+    SESSION_SECRET: has('SESSION_SECRET'),
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  try {
+    await getTransporter().verify();
+    return { ok: true as const, env };
+  } catch (e) {
+    transporter = null;
+    return { ok: false as const, env, problem: explainMailError(e) };
+  }
+}
+
 const esc = (v: string) =>
   v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-const appUrl = () => (process.env.APP_URL ?? '').trim().replace(/\/$/, '');
+const appUrl = () => configuredAppUrl();
 
 function layout(title: string, bodyHtml: string, button?: { label: string; href: string }) {
   const btn = button
@@ -61,6 +116,7 @@ async function deliver(to: string, subject: string, text: string, html: string) 
     info = await t.sendMail({ from: `"Hope, Inc. ERP" <${user}>`, to, subject, text, html });
   } catch (e) {
     transporter = null; // a bad connection or expired token must not stick around
+    console.error('[mail] send failed:', explainMailError(e));
     throw e;
   }
 
@@ -121,6 +177,22 @@ export async function sendApprovedEmail(to: string, name: string) {
       'Your account is approved',
       `<p>Hi ${esc(name)},</p><p>Your account has been approved. You can now sign in.</p>`,
       url ? { label: 'Go to Hope, Inc. ERP', href: url } : undefined
+    )
+  );
+}
+
+export async function sendLoginCodeEmail(to: string, name: string, code: string, minutes: number) {
+  await deliver(
+    to,
+    `${code} is your Hope, Inc. ERP verification code`,
+    `Hi ${name},\n\nYour verification code is ${code}. It expires in ${minutes} minutes and works once.\n\n` +
+      `If you didn't try to sign in, someone may know your password: please change it.`,
+    layout(
+      'Your verification code',
+      `<p>Hi ${esc(name)},</p><p>Enter this code to finish signing in to Hope, Inc. ERP:</p>` +
+        `<p style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:16px 0">${esc(code)}</p>` +
+        `<p>It expires in <b>${minutes} minutes</b> and works once.</p>` +
+        `<p style="color:#666;font-size:12px">If you didn't try to sign in, someone may know your password: please change it.</p>`
     )
   );
 }

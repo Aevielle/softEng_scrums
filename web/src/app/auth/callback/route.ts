@@ -5,6 +5,10 @@ import { createOAuthClient } from '@/lib/supabase/oauth';
 import { siteOrigin } from '@/lib/auth/origin';
 import { decide } from '@/lib/auth/oauthDecision';
 import { getSettings } from '@/lib/settings/service';
+import { isAdmin } from '@/lib/auth/roles';
+import { issueLoginCode, CodeMailError, CodeLimitError } from '@/lib/auth/login-code';
+
+export const maxDuration = 30;
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -91,8 +95,30 @@ export async function GET(req: Request) {
     // outcome.kind === 'session'
     const roleObj = Array.isArray(user!.role) ? user!.role[0] : user!.role;
 
+    const roleName = roleObj?.role_name ?? 'User';
+
+    // Admin / Superadmin signing in with Google or GitHub get the same email code as with a password.
+    // (A password reset ends at "set password" and is not asked for a code.)
+    if (intent === 'signin' && isAdmin(roleName) && (await getSettings()).verify) {
+      try {
+        await issueLoginCode({
+          uid: user!.user_id,
+          email: user!.email,
+          name: user!.first_name || 'there',
+          role: roleName,
+          mustChange: outcome.mustChange,
+          remember: false,
+        });
+        return NextResponse.redirect(`${origin}/login?oauth=verify`);
+      } catch (e) {
+        if (e instanceof CodeLimitError) return back('toomany');
+        if (e instanceof CodeMailError) return back('mailfailed');
+        throw e;
+      }
+    }
+
     await createSession(
-      { sub: String(user!.user_id), role: roleObj?.role_name ?? 'User', mustChange: outcome.mustChange },
+      { sub: String(user!.user_id), role: roleName, mustChange: outcome.mustChange },
       false
     );
 

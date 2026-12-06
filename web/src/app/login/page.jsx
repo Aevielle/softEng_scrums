@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./login.module.css";
-import { loginUser } from "../lib/auth";
+import { loginUser, verifyLoginCode, resendLoginCode, getLoginChallenge } from "../lib/auth";
 import OAuthButtons, { OrDivider } from "@/components/OAuthButtons";
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
@@ -12,11 +12,6 @@ const EMAIL_RE = /^\S+@\S+\.\S+$/;
 const CODE_LENGTH = 6;
 const CODE_SECONDS = 180; // 03:00
 const RESEND_SECONDS = 30; // cooldown before Resend is allowed
-
-// Demo only: a real app would generate + send this from the server.
-function makeCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
 
 function formatTime(total) {
   const m = String(Math.floor(total / 60)).padStart(2, "0");
@@ -33,6 +28,8 @@ const TITLES = {
   NO_PASSWORD: "Use Google or GitHub",
   PENDING: "Account Pending",
   SERVER: "Server Error",
+  EMAIL: "Email not sent",
+  TOO_MANY: "Too many codes",
 };
 
 // Shown when Google / GitHub sends the user back to /login?oauth=...
@@ -66,6 +63,14 @@ const OAUTH_NOTICES = {
   cancelled: {
     title: "Sign-in cancelled",
     message: "You cancelled the sign-in.",
+  },
+  mailfailed: {
+    code: "EMAIL",
+    message: "We could not send the verification code to your email. Please try again in a moment.",
+  },
+  toomany: {
+    code: "TOO_MANY",
+    message: "Too many codes were requested. Please wait a few minutes and try again.",
   },
   failed: {
     code: "SERVER",
@@ -155,7 +160,8 @@ export default function LoginPage({
   const [welcome, setWelcome] = useState(null); // { name, email, role, redirect }
 
   // Verification step for admin / superadmin accounts
-  const [pending, setPending] = useState(null); // { info, code }
+  const [pending, setPending] = useState(null); // { info, demoCode }  (the real code is only ever in the email)
+  const [verifying, setVerifying] = useState(false);
   const [digits, setDigits] = useState(Array(CODE_LENGTH).fill(""));
   const [seconds, setSeconds] = useState(CODE_SECONDS);
   const [resendSeconds, setResendSeconds] = useState(RESEND_SECONDS);
@@ -179,7 +185,18 @@ export default function LoginPage({
     const code = params.get("oauth");
     if (!code) return;
 
-    setError(OAUTH_NOTICES[code] || OAUTH_NOTICES.failed);
+    if (code === "verify") {
+      // Admin signed in with Google / GitHub: the email code is still required
+      getLoginChallenge().then((r) => {
+        if (r.ok) {
+          startVerification(describeUser(r, r.user?.email || ""), r);
+        } else {
+          setError({ code: "INVALID", title: "Sign in again", message: r.message || "Your sign-in session expired. Please sign in again." });
+        }
+      });
+    } else {
+      setError(OAUTH_NOTICES[code] || OAUTH_NOTICES.failed);
+    }
 
     params.delete("oauth");
     const rest = params.toString();
@@ -208,23 +225,48 @@ export default function LoginPage({
     }
   }, [pending]);
 
-  function startVerification(info) {
-    setPending({ info, code: makeCode() });
+  // `sent` is what the server answered: how long the code lives, when Resend opens, and (demo accounts only) the code itself
+  function startVerification(info, sent = {}) {
+    setPending({ info, demoCode: sent.demoCode || null });
     setDigits(Array(CODE_LENGTH).fill(""));
-    setSeconds(CODE_SECONDS);
-    setResendSeconds(RESEND_SECONDS);
+    setSeconds(sent.expiresIn ?? CODE_SECONDS);
+    setResendSeconds(sent.resendIn ?? RESEND_SECONDS);
     setCodeTried(false);
   }
 
-  function resendCode() {
-    if (!pending || resendSeconds > 0) return;
-    setPending({ ...pending, code: makeCode() });
+  // The sign-in session is gone (or too many tries): back to the sign-in form with the reason
+  function backToSignIn(problem) {
+    setPending(null);
     setDigits(Array(CODE_LENGTH).fill(""));
-    setSeconds(CODE_SECONDS);
-    setResendSeconds(RESEND_SECONDS);
-    setCodeTried(false);
+    setError(problem);
+  }
+
+  async function resendCode() {
+    if (!pending || resendSeconds > 0 || verifying) return;
+    setVerifying(true);
     setError(null);
-    boxRefs.current[0]?.focus();
+
+    try {
+      const r = await resendLoginCode();
+
+      if (!r.ok) {
+        if (r.code === "NO_CHALLENGE") return backToSignIn(r);
+        if (typeof r.resendIn === "number") setResendSeconds(r.resendIn);
+        setError(r);
+        return;
+      }
+
+      setPending((p) => ({ ...p, demoCode: r.demoCode || null }));
+      setDigits(Array(CODE_LENGTH).fill(""));
+      setSeconds(r.expiresIn ?? CODE_SECONDS);
+      setResendSeconds(r.resendIn ?? RESEND_SECONDS);
+      setCodeTried(false);
+      boxRefs.current[0]?.focus();
+    } catch {
+      setError({ code: "INVALID", message: "Unable to connect. Please check your internet connection and try again." });
+    } finally {
+      setVerifying(false);
+    }
   }
 
   function onDigitChange(index, value) {
@@ -258,8 +300,9 @@ export default function LoginPage({
     boxRefs.current[Math.min(index + pasted.length, CODE_LENGTH - 1)]?.focus();
   }
 
-  function onVerify(e) {
+  async function onVerify(e) {
     e.preventDefault();
+    if (verifying) return;
     setCodeTried(true);
 
     const entered = digits.join("");
@@ -282,19 +325,32 @@ export default function LoginPage({
       return;
     }
 
-    if (entered !== pending.code) {
+    setVerifying(true);
+
+    try {
+      // The server checks the code. Only then is the sign in completed.
+      const r = await verifyLoginCode(entered);
+
+      if (!r.ok) {
+        if (r.code === "NO_CHALLENGE" || r.code === "LOCKED" || r.code === "BLOCKED") {
+          return backToSignIn(r);
+        }
+        setError(r);
+        setDigits(Array(CODE_LENGTH).fill(""));
+        boxRefs.current[0]?.focus();
+        return;
+      }
+
+      setWelcome(describeUser(r, pending.info.email));
+      setPending(null);
+    } catch {
       setError({
         code: "INVALID",
-        title: "Wrong Code",
-        message: "That code is incorrect. Please try again.",
+        message: "Unable to connect. Please check your internet connection and try again.",
       });
-      setDigits(Array(CODE_LENGTH).fill(""));
-      boxRefs.current[0]?.focus();
-      return;
+    } finally {
+      setVerifying(false);
     }
-
-    setWelcome(pending.info);
-    setPending(null);
   }
 
   async function onSubmit(e) {
@@ -338,9 +394,10 @@ export default function LoginPage({
       const info = describeUser(result, form.email.trim());
       setForm((previous) => ({ ...previous, password: "" }));
 
-      // Admin / Superadmin accounts must pass the verification code step.
-      if (/admin/i.test(info.role) && result.verify !== false) {
-        startVerification(info);
+      // Admin / Superadmin accounts must pass the verification code step: the server has already
+      // emailed the code and has NOT signed them in yet.
+      if (result.step === "code") {
+        startVerification(info, result);
       } else {
         // Confirm the sign in in the popup, then "Proceed to Dashboard".
         setWelcome(info);
@@ -540,16 +597,18 @@ export default function LoginPage({
             )}
           </p>
 
-          <button type="submit" className={styles.submit}>
-            Verify code
+          <button type="submit" className={styles.submit} disabled={verifying}>
+            {verifying ? "Checking..." : "Verify code"}
           </button>
 
           <p className={styles.safety}>
             This verification step is used for your account&apos;s safety.
           </p>
-          <p className={styles.safety}>
-            Demo code: <strong>{pending.code}</strong>
-          </p>
+          {pending.demoCode && (
+            <p className={styles.safety}>
+              Demo code: <strong>{pending.demoCode}</strong>
+            </p>
+          )}
         </form>
       </main>
     );
