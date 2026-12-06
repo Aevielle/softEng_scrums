@@ -3,7 +3,20 @@ import { authorizeApi } from '@/lib/auth/guard';
 import { approveUser, fail, ServiceError, setBlocked, setRole, updateUser } from '@/lib/users/service';
 import { declineUser } from '@/lib/users/decline';
 
+// Bugs #270-#272: a PATCH that takes this long is logged, so a slow database shows up in the server log.
+const SLOW_PATCH_MS = 3000;
+
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const startedAt = Date.now();
+  try {
+    return await handlePatch(req, ctx);
+  } finally {
+    const took = Date.now() - startedAt;
+    if (took > SLOW_PATCH_MS) console.warn(`[users] slow PATCH /api/users/${(await ctx.params).id}: ${took} ms`);
+  }
+}
+
+async function handlePatch(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('users');
   if (!auth.ok) return auth.response;
 

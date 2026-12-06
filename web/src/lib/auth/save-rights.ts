@@ -46,9 +46,17 @@ export class RightsError extends Error {
 export async function saveRightsFromApp(actorId: number, targetId: number, rights: number[]) {
   const wanted = [...new Set(rights)];
 
-  const [catalogue, existing] = await Promise.all([
+  // Bug #270: the "newest audit row" check (see below) is independent of the other two lookups, so it is fetched
+  // in the same round trip. It is still read before any rights are written, which is all that check needs.
+  const [catalogue, existing, baseline] = await Promise.all([
     supabaseAdmin.from('rights_catalogue').select('right_id, right_name'),
     supabaseAdmin.from('user_permission').select('id, right_id, is_deleted').eq('user_id', targetId),
+    supabaseAdmin
+      .from('audit_log')
+      .select('audit_id')
+      .eq('table_name', 'user_permission')
+      .order('audit_id', { ascending: false })
+      .limit(1),
   ]);
   if (catalogue.error || existing.error) {
     const e = catalogue.error ?? existing.error;
@@ -70,14 +78,8 @@ export async function saveRightsFromApp(actorId: number, targetId: number, right
   const changed = plan.remove.length + plan.restore.length + plan.add.length;
   if (changed === 0) return { added: 0, restored: 0, removed: 0 };
 
-  // Remember the newest audit row for this table, so we can tell afterwards whether a
+  // `baseline` (fetched above) is the newest audit row for this table, so we can tell afterwards whether a
   // database trigger (S1-DBA-06) already logged these writes.
-  const baseline = await supabaseAdmin
-    .from('audit_log')
-    .select('audit_id')
-    .eq('table_name', 'user_permission')
-    .order('audit_id', { ascending: false })
-    .limit(1);
   const baselineId = Number(baseline.data?.[0]?.audit_id ?? 0);
 
   const now = new Date().toISOString();

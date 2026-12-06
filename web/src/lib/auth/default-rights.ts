@@ -26,14 +26,13 @@ const norm = (s: string) => s.trim().toLowerCase();
 export async function grantDefaultRights(actorId: number | null, targetId: number): Promise<void> {
   if (actorId === null) return; // demo sessions have no account to log the change against
   try {
-    const existing = await supabaseAdmin
-      .from('user_permission')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', targetId);
+    // Bug #270: these two lookups are independent, so they run together (one round trip instead of two).
+    const [existing, catalogue] = await Promise.all([
+      supabaseAdmin.from('user_permission').select('id', { count: 'exact', head: true }).eq('user_id', targetId),
+      supabaseAdmin.from('rights_catalogue').select('right_id, right_name'),
+    ]);
     if (existing.error) throw existing.error;
     if ((existing.count ?? 0) > 0) return;
-
-    const catalogue = await supabaseAdmin.from('rights_catalogue').select('right_id, right_name');
     if (catalogue.error) throw catalogue.error;
     const byName = new Map((catalogue.data ?? []).map((r) => [norm(String(r.right_name)), Number(r.right_id)]));
 
