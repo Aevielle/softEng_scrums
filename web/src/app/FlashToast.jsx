@@ -15,8 +15,19 @@ export function markSignedOut() {
 }
 
 /**
+ * Call when a login succeeds, just before going to the dashboard. It throws away any old "Signed out" message
+ * and lets the dashboard show "Signed in / Welcome, <name>" once for this login.
+ */
+export function markSignedIn() {
+  try {
+    sessionStorage.removeItem(FLASH);
+    sessionStorage.removeItem(WELCOMED);
+  } catch {}
+}
+
+/**
  * Top-right toast, same look on the landing page and the dashboard.
- *  - Landing page: <FlashToast />  -> shows "Signed out" after a logout.
+ *  - Landing page: <FlashToast />  -> shows "Signed out" after a logout (the landing page must render it).
  *  - Dashboard:    <FlashToast welcome={{ title: 'Signed in', message: 'Welcome, Marie' }} />
  *                  -> shows once per login.
  */
@@ -27,12 +38,17 @@ export default function FlashToast({ welcome }) {
     let next = null;
     try {
       const raw = sessionStorage.getItem(FLASH);
-      if (raw) {
+      if (welcome) {
+        // The dashboard only opens while someone is signed in, so an old "Signed out" message that was never
+        // shown (it is consumed on the landing page) is stale here: drop it and welcome the person instead.
+        if (raw) sessionStorage.removeItem(FLASH);
+        if (!sessionStorage.getItem(WELCOMED)) {
+          sessionStorage.setItem(WELCOMED, '1');
+          next = welcome;
+        }
+      } else if (raw) {
         sessionStorage.removeItem(FLASH);
         next = JSON.parse(raw);
-      } else if (welcome && !sessionStorage.getItem(WELCOMED)) {
-        sessionStorage.setItem(WELCOMED, '1');
-        next = welcome;
       }
     } catch {}
     if (next) setToast(next);
