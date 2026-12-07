@@ -136,7 +136,7 @@ export async function peekNextTransNo(): Promise<string> {
     .from('sales')
     .select('transno')
     .order('transno', { ascending: false })
-    .limit(20);
+    .limit(200); // newest 200 numbers are plenty to find the highest, whatever style the numbers use
   if (error) throw asError(error);
   return nextTransNo((data ?? []).map((r) => String(r.transno)));
 }
