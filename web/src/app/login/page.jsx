@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import styles from "./login.module.css";
 import { loginUser, verifyLoginCode, resendLoginCode, getLoginChallenge } from "../lib/auth";
 import OAuthButtons, { OrDivider } from "@/components/OAuthButtons";
+import { markSignedIn } from "../FlashToast";
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
@@ -426,6 +427,7 @@ export default function LoginPage({
   function goToDashboard() {
     if (navigating) return;
     setNavigating(true);
+    markSignedIn(); // forget any old "Signed out" message; the dashboard shows "Signed in / Welcome" once
     router.push(welcome?.redirect || "/dashboard");
   }
 

@@ -113,3 +113,54 @@
 @media (prefers-reduced-motion: reduce) {
   .dialog { animation: none; }
 }
+
+/* ---- Light mode: the confirm popup follows the theme (same pattern as flash.module.css) ---- */
+:global(:root[data-theme="light"]) .overlay {
+  background: rgba(10, 24, 70, 0.3);
+}
+
+:global(:root[data-theme="light"]) .dialog {
+  border-color: #dbe2f5;
+  background: #ffffff;
+  color: #00072d;
+  box-shadow: 0 20px 60px rgba(10, 36, 114, 0.18);
+}
+
+:global(:root[data-theme="light"]) .text {
+  color: #5a6488;
+}
+
+:global(:root[data-theme="light"]) .error {
+  color: #c4283c;
+}
+
+:global(:root[data-theme="light"]) .yes:focus-visible,
+:global(:root[data-theme="light"]) .no:focus-visible {
+  outline-color: #315ed2;
+}
+
+@media (prefers-color-scheme: light) {
+  :global(:root:not([data-theme="dark"])) .overlay {
+    background: rgba(10, 24, 70, 0.3);
+  }
+
+  :global(:root:not([data-theme="dark"])) .dialog {
+    border-color: #dbe2f5;
+    background: #ffffff;
+    color: #00072d;
+    box-shadow: 0 20px 60px rgba(10, 36, 114, 0.18);
+  }
+
+  :global(:root:not([data-theme="dark"])) .text {
+    color: #5a6488;
+  }
+
+  :global(:root:not([data-theme="dark"])) .error {
+    color: #c4283c;
+  }
+
+  :global(:root:not([data-theme="dark"])) .yes:focus-visible,
+  :global(:root:not([data-theme="dark"])) .no:focus-visible {
+    outline-color: #315ed2;
+  }
+}

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import styles from "./page.module.css";
 import ThemeToggle from "./ThemeToggle";
+import FlashToast from "./FlashToast";
 
 import LoginPage from "./login/page";
 import RegisterPage from "./register/page";
@@ -219,6 +220,7 @@ export default function Home() {
 
   return (
     <div className={styles.page} ref={pageRef}>
+      <FlashToast />
       <div className={styles.ambient} aria-hidden="true">
         <div className={styles.stars} />
         <div className={`${styles.orb} ${styles.orbA}`} />
