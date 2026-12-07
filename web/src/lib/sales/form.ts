@@ -44,23 +44,26 @@ export function validateSaleInput(input: { salesdate?: unknown; custno?: unknown
 }
 
 /**
- * Next transaction number from the numbers already in the table: T-004 -> T-005.
- * It keeps the style of the highest existing number (with or without the dash, same number of digits),
- * and starts at T-001 on an empty table. Same idea as nextEmpNo.
+ * Next transaction number from the numbers already in the table: T-004 -> T-005, TR000125 -> TR000126.
+ * It reads any "T" prefix (T, TR, ...) with or without the dash, finds the HIGHEST number, and keeps that number's
+ * style (same prefix, dash and number of digits). An empty table (or no readable number) starts at T-001.
+ * Numbers that do not fit the pattern are skipped instead of making the next number fall back to T-001.
  */
 export function nextTransNo(existing: string[]): string {
   let max = 0;
+  let prefix = 'T';
   let dash = '-';
   let width = 3;
   for (const t of existing) {
-    const m = /^T(-?)(\d+)$/i.exec(t.trim());
+    const m = /^(T[A-Za-z]*)(-?)(\d+)$/i.exec(String(t ?? '').trim());
     if (!m) continue;
-    const n = Number(m[2]);
+    const n = Number(m[3]);
     if (n >= max) {
       max = n;
-      dash = m[1];
-      width = Math.max(3, m[2].length);
+      prefix = m[1];
+      dash = m[2];
+      width = Math.max(3, m[3].length);
     }
   }
-  return `T${dash}${String(max + 1).padStart(width, '0')}`;
+  return `${prefix}${dash}${String(max + 1).padStart(width, '0')}`;
 }
