@@ -4,7 +4,7 @@ A small web-based ERP for the fictitious company Hope, Inc. It keeps customers, 
 
 **Live demo:** https://soft-eng-scrums.vercel.app/
 **Next presentation:** December 7, 2026
-**Time:** 12 PM
+**Time:** 12 Pm
 
 ## Contents
 - [About the project](#about-the-project)
