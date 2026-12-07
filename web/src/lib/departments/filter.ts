@@ -27,6 +27,6 @@ export function filterDepartments(rows: DepartmentRow[], opts: { q?: string; sta
   return rows.filter((r) => {
     if (status !== 'All' && r.status !== undefined && r.status !== status) return false;
     if (!q) return true;
-    return [r.deptcode, r.deptname].some((v) => (v ?? '').toLowerCase().includes(q));
+    return [r.deptcode, r.deptname].some((v) => String(v ?? '').toLowerCase().includes(q));
   });
 }

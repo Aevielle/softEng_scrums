@@ -29,6 +29,9 @@ export function filterCustomers(rows: CustomerRow[], opts: { q?: string; status?
   return rows.filter((r) => {
     if (status !== 'All' && r.status !== undefined && r.status !== status) return false;
     if (!q) return true;
-    return [r.custno, r.custname, r.address, r.payterm, r.balance.toFixed(2), formatTotal(r.balance)].some((v) => (v ?? '').toLowerCase().includes(q));
+    // A missing value counts as '' and the balance as 0, so typing in the search box can never throw.
+    const balance = Number(r.balance ?? 0);
+    return [r.custno, r.custname, r.address, r.payterm, balance.toFixed(2), formatTotal(balance)].some((v) => String(v ?? '').toLowerCase().includes(q));
   });
 }
+ 

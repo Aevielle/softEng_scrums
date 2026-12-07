@@ -50,6 +50,11 @@ export function filterSales(rows: SaleRow[], opts: { q?: string; status?: Status
   return rows.filter((r) => {
     if (status !== 'All' && r.status !== undefined && r.status !== status) return false;
     if (!q) return true;
+    // Any value can be missing (a sale whose customer or salesperson is empty, a view row that is not there):
+    // treat it as '' so typing in the search box can never throw. Same idea as the other lists' (v ?? '').
+    const total = Number(r.total ?? 0);
+    const paid = Number(r.paid ?? 0);
+    const balance = Number(r.balance ?? 0);
     return [
       r.transno,
       r.salesdate,
@@ -57,12 +62,12 @@ export function filterSales(rows: SaleRow[], opts: { q?: string; status?: Status
       r.custname,
       r.empno,
       r.empname,
-      r.total.toFixed(2),
-      formatTotal(r.total),
-      r.paid.toFixed(2),
-      formatTotal(r.paid),
-      r.balance.toFixed(2),
-      formatTotal(r.balance),
-    ].some((v) => v.toLowerCase().includes(q));
+      total.toFixed(2),
+      formatTotal(total),
+      paid.toFixed(2),
+      formatTotal(paid),
+      balance.toFixed(2),
+      formatTotal(balance),
+    ].some((v) => String(v ?? '').toLowerCase().includes(q));
   });
 }

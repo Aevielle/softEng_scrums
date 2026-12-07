@@ -27,6 +27,6 @@ export function filterJobs(rows: JobRow[], opts: { q?: string; status?: StatusTa
   return rows.filter((r) => {
     if (status !== 'All' && r.status !== undefined && r.status !== status) return false;
     if (!q) return true;
-    return [r.jobcode, r.jobdesc, r.status, r.stamp].some((v) => (v ?? '').toLowerCase().includes(q));
+    return [r.jobcode, r.jobdesc, r.status, r.stamp].some((v) => String(v ?? '').toLowerCase().includes(q));
   });
 }
