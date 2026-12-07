@@ -26,7 +26,7 @@ export function filterProducts(rows: ProductRow[], opts: { q?: string; status?: 
   return rows.filter((r) => {
     if (status !== 'All' && r.status !== undefined && r.status !== status) return false;
     if (!q) return true;
-    return [r.prodcode, r.description, r.unit].some((v) => (v ?? '').toLowerCase().includes(q));
+    return [r.prodcode, r.description, r.unit].some((v) => String(v ?? '').toLowerCase().includes(q));
   });
 }
 

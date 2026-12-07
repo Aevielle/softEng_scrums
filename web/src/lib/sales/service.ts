@@ -89,10 +89,10 @@ function toRow(
   const deleted = !!r.is_deleted;
   const base: SaleRow = {
     transno: r.transno,
-    salesdate: r.salesdate,
-    custno: r.custno,
+    salesdate: r.salesdate ?? '',
+    custno: r.custno ?? '',
     custname: custs.get(r.custno) ?? '',
-    empno: r.empno,
+    empno: r.empno ?? '',
     empname: emps.get(r.empno) ?? '',
     // A deleted sale always shows 0.00, even if the view were ever changed.
     total: deleted ? 0 : (tot.get(r.transno) ?? 0),

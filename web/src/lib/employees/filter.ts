@@ -37,7 +37,7 @@ export function filterEmployees(rows: EmployeeRow[], opts: { q?: string; status?
     const first = r.firstname ?? '';
     const last = r.lastname ?? '';
     return [r.empno, last, first, `${first} ${last}`, `${last} ${first}`, r.gender, r.birthdate, r.hiredate, r.sepdate].some((v) =>
-      (v ?? '').toLowerCase().includes(q)
+      String(v ?? '').toLowerCase().includes(q)
     );
   });
 }
