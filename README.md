@@ -55,12 +55,12 @@ The dashboard menu follows a crucial role: A Superadmin sees every module plus U
 - [x] Landing page
 - [x] Register and Sign in
 - [x] Forgot password with an emailed link
-- [ ] Confirmation email after registering
-- [ ] Approve users inside the app (Superadmin)
-- [ ] User Management and Rights screens
-- [ ] Customers and Products
-- [ ] Human Resources
-- [ ] Sales and Reports
+- [x] Confirmation email after registering
+- [x] Approve users inside the app (Superadmin)
+- [x] User Management and Rights screens
+- [x] Customers and Products
+- [x] Human Resources
+- [x] Sales and Reports
 
 The full task list is in our Planned Tasks sheet, and each task is one pull request.
 
